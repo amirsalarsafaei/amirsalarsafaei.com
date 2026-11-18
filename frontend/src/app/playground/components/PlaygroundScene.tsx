@@ -148,6 +148,44 @@ function BackdropGlow() {
   );
 }
 
+// A sparse drift of motes through the lit volume. At this size they are only
+// visible where the spot and wall washes hit them, which is the point: they
+// give the still room a sense of depth without becoming a particle effect.
+function DustMotes({ count = 90 }: { count?: number }) {
+  const pointsRef = useRef<THREE.Points>(null);
+
+  const positions = useMemo(() => {
+    const array = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      array[i * 3] = (Math.random() - 0.5) * 100;
+      array[i * 3 + 1] = 1 + Math.random() * 17;
+      array[i * 3 + 2] = -55 + Math.random() * 50;
+    }
+    return array;
+  }, [count]);
+
+  useFrame((_, delta) => {
+    if (pointsRef.current) pointsRef.current.rotation.y += delta * 0.008;
+  });
+
+  return (
+    <points ref={pointsRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        size={0.22}
+        color="#a9ddcd"
+        transparent
+        opacity={0.16}
+        depthWrite={false}
+        sizeAttenuation
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
+  );
+}
+
 // The laptop screen is an HTML overlay; this light makes it actually cast a
 // soft, slightly breathing glow onto the desk around it. It fades out when the
 // laptop is powered off, matching the screen and keyboard backlight.
@@ -297,6 +335,7 @@ export default function Playground() {
           <RoomStructure />
           <RoomProps />
           <BackdropGlow />
+          <DustMotes />
           <StudioEnvironment intensity={0.38} />
 
           {/* Key — warm, high front-right */}

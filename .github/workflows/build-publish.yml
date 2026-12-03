@@ -69,6 +69,9 @@ jobs:
           push: true
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_GRPC_WEB_URL=https://grpc-api.amirsalarsafaei.com
+            NEXT_PUBLIC_IMAGE_SERVER_WEB_URL=https://upload.amirsalarsafaei.com
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 

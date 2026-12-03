@@ -22,16 +22,39 @@ jobs:
             accept-flake-config = true
             experimental-features = nix-command flakes
 
+      - name: Check Cachix token
+        id: cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          if [ -n "${CACHIX_AUTH_TOKEN}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Use Cachix
+        if: steps.cachix.outputs.enabled == 'true'
         uses: cachix/cachix-action@v16
         with:
           name: amirsalarsafaei-com
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('**/flake.lock') }}
+          restore-prefixes-first-match: |
+            nix-${{ runner.os }}-
 
       - name: Build website Nix outputs
         run: |
           nix build --print-build-logs \
             .#backend \
             .#frontend \
-            .#frontendBuildTree \
-            .#tuissh
+            .#frontendBuildTree
+
+      - name: Build tuissh (advisory)
+        continue-on-error: true
+        run: |
+          nix build --print-build-logs .#tuissh

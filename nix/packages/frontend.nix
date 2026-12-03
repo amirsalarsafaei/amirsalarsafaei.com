@@ -72,7 +72,7 @@ stdenv.mkDerivation {
 
   yarnOfflineCache = fetchYarnDeps {
     yarnLock = "${src}/frontend/yarn.lock";
-    hash = "sha256-rVL3A6Y3ZTXxcfcvFWOA1TURYe0XnyeqAMdaPLaVJIQ=";
+    hash = "sha256-pv8/mE3gvqr5QNZ3RK0WiJtumoRG+iZFiTcFQh05dnw=";
   };
 
   preBuild = ''

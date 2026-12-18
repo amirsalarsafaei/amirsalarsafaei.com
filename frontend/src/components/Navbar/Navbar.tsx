@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import "./Navbar.scss";
 
@@ -20,44 +21,70 @@ const navItems: NavItem[] = [
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
 
-  const toggleMenu = () => {
-    setIsOpen(!isOpen);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
+  const isRouteActive = (path: string) => {
+    if (path.startsWith("http")) return false;
+    if (path === "/") return pathname === "/" || pathname === "/playground";
+    return pathname === path || pathname.startsWith(`${path}/`);
   };
 
   return (
-    <nav className="navbar">
-      <Link href="/" className="brand-link">
+    <nav className="navbar" aria-label="Main navigation">
+      <Link href="/" className="brand-link" onClick={() => setIsOpen(false)}>
         <h1 className="navbar-brand">AmirSalar Safaei;</h1>
       </Link>
-      <div className="navbar-hamburger" onClick={toggleMenu}>
+      <button
+        type="button"
+        className={`navbar-hamburger${isOpen ? " is-open" : ""}`}
+        onClick={() => setIsOpen((open) => !open)}
+        aria-label={isOpen ? "Close menu" : "Open menu"}
+        aria-expanded={isOpen}
+      >
         <span></span>
         <span></span>
         <span></span>
-      </div>
+      </button>
       <ul className={`navbar-nav ${isOpen ? "nav-open" : ""}`}>
-        {navItems.map((item) => (
-          <li key={item.path} className="nav-item">
-            {item.path.startsWith("http") ? (
-              <a
-                href={item.path}
-                className="nav-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <Link
-                href={item.path}
-                className="nav-link"
-                onClick={() => setIsOpen(false)}
-              >
-                {item.label}
-              </Link>
-            )}
-          </li>
-        ))}
+        {navItems.map((item) => {
+          const active = isRouteActive(item.path);
+          return (
+            <li
+              key={item.path}
+              className={`nav-item${active ? " is-active" : ""}`}
+            >
+              {item.path.startsWith("http") ? (
+                <a
+                  href={item.path}
+                  className="nav-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsOpen(false)}
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <Link
+                  href={item.path}
+                  className={`nav-link${active ? " is-active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setIsOpen(false)}
+                >
+                  {item.label}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

@@ -63,6 +63,12 @@ lint:
 format:
     treefmt
 
+# Rebuild frontend/public/cv.pdf from cv/cv.tex
+cv:
+    pdflatex -interaction=nonstopmode -output-directory=/tmp cv/cv.tex
+    pdflatex -interaction=nonstopmode -output-directory=/tmp cv/cv.tex
+    cp /tmp/cv.pdf frontend/public/cv.pdf
+
 # ─── Nix ────────────────────────────────────────────────────────────────────
 
 # Recompute the yarn offline cache + Go vendor hashes (no full build) and write

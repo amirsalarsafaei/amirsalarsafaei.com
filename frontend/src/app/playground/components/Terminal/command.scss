@@ -1,19 +1,19 @@
 @use "@/styles/mixins" as *;
 
 // Terminal Theme Colors
-$terminal-bg: #282c34;
-$terminal-text: #abb2bf;
-$terminal-error: #e06c75;
-$terminal-success: #98c379;
-$terminal-path-bg: #61afef;
+$terminal-bg: #0d1317;
+$terminal-text: #b8c7d4;
+$terminal-error: #ff7675;
+$terminal-success: #43d9ad;
+$terminal-path-bg: #3b82f6;
 $terminal-path-text: #ffffff;
-$terminal-time-bg: #c678dd;
+$terminal-time-bg: #7f5af0;
 $terminal-time-text: #ffffff;
-$terminal-input-text: #d7dae0;
-$terminal-yellow: #e5c07b;
-$terminal-dim: #5c6370;
-$terminal-panel: #21252b;
-$terminal-border: #3b4048;
+$terminal-input-text: #e6edf3;
+$terminal-yellow: #ffcc66;
+$terminal-dim: #607b96;
+$terminal-panel: #0a1014;
+$terminal-border: #172830;
 
 // Terminal Dimensions
 $terminal-padding: 0.2rem;
@@ -119,9 +119,17 @@ $terminal-time-size: 0.8rem;
           top: 0.075em;
           height: 1.2em;
           width: 0.61em;
-          background-color: $terminal-input-text;
-          animation: blink 1s step-end infinite;
+          border: 1.5px solid $terminal-success;
+          background-color: transparent;
           left: calc(var(--cursor-position) * 0.601em);
+          opacity: 0.65;
+        }
+
+        &--focused::after {
+          border: none;
+          background-color: $terminal-success;
+          opacity: 1;
+          animation: blink 1s step-end infinite;
         }
       }
 

@@ -20,6 +20,7 @@
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 .scene-loader {
@@ -31,13 +32,54 @@
   pointer-events: none;
 }
 
+.scene-loader__card {
+  width: min(380px, calc(100vw - 32px));
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  background: rgba($terminal-bg, 0.92);
+  border: 1px solid rgba($accent-color, 0.25);
+  box-shadow: $shadow-lg;
+  backdrop-filter: blur(12px);
+  font-family: $code-font;
+}
+
+.scene-loader__cmd {
+  color: $highlight-color;
+  font-size: 0.82rem;
+  margin-bottom: 0.65rem;
+}
+
+.scene-loader__track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba($secondary-color, 0.14);
+  overflow: hidden;
+}
+
+.scene-loader__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, $secondary-color, $highlight-color);
+  transition: width 0.22s ease-out;
+  box-shadow: 0 0 12px rgba($highlight-color, 0.55);
+}
+
+.scene-loader__meta {
+  margin-top: 0.55rem;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: $terminal-muted;
+}
+
 .controls-container {
   position: fixed;
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 100000000;
-  width: min(94vw, 660px);
+  width: min(95vw, 790px);
   font-family: $code-font;
 }
 
@@ -45,14 +87,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px;
+  padding: 7px 8px;
   color: $blog-text-color;
-  background: rgba($card-bg, 0.8);
+  background: rgba($card-bg, 0.84);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba($secondary-color, 0.18);
+  border: 1px solid rgba($secondary-color, 0.22);
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba($highlight-color, 0.08);
   animation: controlsRise 0.35s ease both;
 }
 
@@ -62,21 +106,22 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 7px 10px;
   cursor: pointer;
   font-family: $code-font;
-  font-size: 12.5px;
+  font-size: 12px;
   color: $highlight-color;
-  background: rgba($secondary-color, 0.06);
-  border: 1px solid rgba($secondary-color, 0.16);
+  background: rgba($secondary-color, 0.07);
+  border: 1px solid rgba($secondary-color, 0.18);
   border-radius: 8px;
   transition:
     border-color 0.18s ease,
     background-color 0.18s ease;
 
-  &:hover {
-    background: rgba($secondary-color, 0.1);
-    border-color: rgba($highlight-color, 0.35);
+  &:hover,
+  &.is-copied {
+    background: rgba($accent-color, 0.14);
+    border-color: rgba($highlight-color, 0.42);
   }
 
   code {
@@ -89,21 +134,21 @@
 
   svg {
     flex-shrink: 0;
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
   }
 }
 
 .controls-views {
   display: flex;
   flex: 0 0 auto;
-  gap: 4px;
+  gap: 3px;
 
   button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 5px;
+    padding: 7px 9px;
     cursor: pointer;
     color: $text-color;
     background: transparent;
@@ -111,22 +156,33 @@
     border-radius: 8px;
     transition:
       color 0.18s ease,
+      border-color 0.18s ease,
       background-color 0.18s ease;
 
     &:hover {
       color: $highlight-color;
-      background: rgba($secondary-color, 0.08);
+      background: rgba($secondary-color, 0.1);
+    }
+
+    &.is-active {
+      color: $text-bright;
+      background: rgba($accent-color, 0.14);
+      border-color: rgba($accent-color, 0.38);
     }
 
     svg {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
     }
 
     .cam-label {
       font-family: $code-font;
       font-size: 11px;
       color: inherit;
+    }
+
+    .room-icon {
+      color: $accent-color;
     }
 
     .screen-icon {
@@ -151,9 +207,48 @@
   }
 }
 
-@media (max-width: 640px) {
+.controls-power {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  color: $terminal-red;
+  background: rgba($terminal-red, 0.08);
+  border: 1px solid rgba($terminal-red, 0.25);
+  border-radius: 8px;
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+
+  &.is-on {
+    color: $accent-color;
+    background: rgba($accent-color, 0.08);
+    border-color: rgba($accent-color, 0.24);
+
+    &:hover {
+      background: rgba($accent-color, 0.16);
+      border-color: rgba($highlight-color, 0.45);
+    }
+  }
+
+  &:hover {
+    background: rgba($terminal-red, 0.16);
+    border-color: rgba($terminal-red, 0.48);
+  }
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+@media (max-width: 720px) {
   .controls-container {
-    width: min(94vw, 430px);
+    width: min(95vw, 480px);
   }
 
   .controls-ssh code {

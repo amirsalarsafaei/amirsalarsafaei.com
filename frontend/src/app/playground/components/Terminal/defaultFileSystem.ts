@@ -90,7 +90,7 @@ vim.keymap.set("n", "<leader>q", ":q<CR>", { desc = "quit" })
 
 const GITCONFIG = `[user]
 	name = AmirSalar Safaei
-	email = amirsalarsafaeighaderi@gmail.com
+	email = amirs.s.g.o@gmail.com
 [init]
 	defaultBranch = master
 [core]

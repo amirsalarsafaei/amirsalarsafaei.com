@@ -77,7 +77,6 @@ body {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 
 ::selection {
@@ -122,6 +121,21 @@ img,
 svg,
 canvas {
   max-width: 100%;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .pageContent {
+    overflow: visible !important;
+  }
 }
 
 // Respect users who ask for less motion.

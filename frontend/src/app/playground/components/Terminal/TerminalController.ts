@@ -40,12 +40,12 @@ function welcome(): string {
   return (
     `${art}\n` +
     `${dim}  amirsalar's laptop · a POSIX-ish shell in a 3D room${reset}\n\n` +
+    `  ${bold}${green}cat cv${reset}        updated resume (Divar Auth / PII / grpc-go)\n` +
     `  ${bold}${green}help${reset}          list every command\n` +
     `  ${bold}${green}ls -la${reset}        look around (~ is on a real little filesystem)\n` +
-    `  ${bold}${green}cat README.md${reset} how this works\n` +
     `  ${bold}${green}neofetch${reset}      system vanity\n\n` +
     `  ${dim}Tab completes · ↑/↓ history · Ctrl+R search · Ctrl+L clear${reset}\n` +
-    `  ${dim}The real site is a full TUI over SSH:${reset} ${bold}ssh ssh.amirsalarsafaei.com${reset}\n`
+    `  ${dim}Live SSH TUI:${reset} ${bold}ssh ssh.amirsalarsafaei.com${reset} ${dim}(or /terminal)${reset}\n`
   );
 }
 

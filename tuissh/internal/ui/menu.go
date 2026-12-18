@@ -58,7 +58,7 @@ func (m Model) enterMenu(v view) (tea.Model, tea.Cmd) {
 // shader is toggled off.
 func (m Model) shaderBanner() string {
 	tagline := m.styles.Subtitle.Render(
-		"Software Engineer · Distributed Systems · UBC M.Sc.")
+		"Technical Team Lead · Distributed Systems & Security")
 
 	if !m.shaderOn || !m.colorful {
 		return lipgloss.JoinVertical(lipgloss.Center,

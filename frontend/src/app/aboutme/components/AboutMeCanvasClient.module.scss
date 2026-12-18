@@ -13,23 +13,23 @@
   gap: 0.6rem;
   padding: 2rem;
   text-align: center;
-  border-radius: 8px;
-  border: 1px solid rgba($accent-color, 0.18);
+  border-radius: 10px;
+  border: 1px solid rgba($accent-color, 0.16);
   background:
     radial-gradient(
       circle at 25% 20%,
-      rgba($accent-color, 0.18),
-      transparent 32%
+      rgba($accent-color, 0.14),
+      transparent 34%
     ),
     radial-gradient(
       circle at 75% 80%,
-      rgba($terminal-violet, 0.16),
-      transparent 35%
+      rgba($secondary-color, 0.12),
+      transparent 38%
     ),
-    linear-gradient(135deg, #011627 0%, #0a0a1f 100%);
+    linear-gradient(155deg, #070c0b 0%, #050807 100%);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.3),
-    inset 0 0 45px rgba($accent-color, 0.08);
+    $shadow-lg,
+    inset 0 0 42px rgba($accent-color, 0.06);
   overflow: hidden;
 
   @media (max-width: 1200px) {

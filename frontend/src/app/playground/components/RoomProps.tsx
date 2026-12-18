@@ -203,6 +203,56 @@ function RetroWorkstation({
   );
 }
 
+const RACK_LEDS: { x: number; y: number; color: string; speed: number }[] = [
+  { x: -1.4, y: 10.6, color: "#43d9ad", speed: 2.6 },
+  { x: -1.4, y: 9.2, color: "#5ef2c2", speed: 4.1 },
+  { x: -1.4, y: 7.8, color: "#4fc3f7", speed: 1.9 },
+  { x: -1.4, y: 6.4, color: "#43d9ad", speed: 3.4 },
+  { x: -1.4, y: 4.8, color: "#ffcc66", speed: 1.4 },
+  { x: -1.4, y: 3.4, color: "#43d9ad", speed: 2.9 },
+];
+
+function RackStatusLeds({
+  position,
+  rotation,
+  phase = 0,
+}: {
+  position: Vector3Tuple;
+  rotation: Vector3Tuple;
+  phase?: number;
+}) {
+  const matRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    RACK_LEDS.forEach((led, idx) => {
+      const mat = matRefs.current[idx];
+      if (!mat) return;
+      mat.opacity =
+        0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * led.speed + idx * 1.7 + phase));
+    });
+  });
+
+  return (
+    <group position={position} rotation={rotation}>
+      {RACK_LEDS.map((led, idx) => (
+        <mesh key={led.y} position={[led.x, led.y, 2.75]}>
+          <sphereGeometry args={[0.11, 8, 8]} />
+          <meshBasicMaterial
+            ref={(el) => {
+              matRefs.current[idx] = el;
+            }}
+            color={led.color}
+            transparent
+            opacity={0.85}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export default function RoomProps() {
   return (
     <group>
@@ -218,12 +268,22 @@ export default function RoomProps() {
         rotation={[0, 0.12, 0]}
         tint="#a2adaa"
       />
+      <RackStatusLeds
+        position={[40, 0, -52]}
+        rotation={[0, 0.12, 0]}
+        phase={0}
+      />
       <FittedModel
         model="serverRack"
         height={13}
         position={[49, 0, -51]}
         rotation={[0, -0.08, 0]}
         tint="#a2adaa"
+      />
+      <RackStatusLeds
+        position={[49, 0, -51]}
+        rotation={[0, -0.08, 0]}
+        phase={2.3}
       />
       {/* Cool kicker so the rack fronts read instead of going to silhouette.
           Set well in front of the racks: close up it burns a hotspot into the

@@ -2,8 +2,8 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Group, Mesh, Vector3 } from "three";
-import { useRef } from "react";
+import { Group, MathUtils, Mesh, Vector3 } from "three";
+import { useEffect, useRef } from "react";
 import type { GLTFResult } from "@/models/Gopher";
 
 interface AnimatedGopherProps {
@@ -12,87 +12,126 @@ interface AnimatedGopherProps {
   position?: [number, number, number];
 }
 
+// Reused across frames to avoid per-frame allocations inside useFrame.
+const SCRATCH_LEFT_EYE = new Vector3();
+const SCRATCH_RIGHT_EYE = new Vector3();
+const SCRATCH_RAY = new Vector3();
+const SCRATCH_TARGET = new Vector3();
+const SCRATCH_LOOK_LEFT = new Vector3();
+const SCRATCH_LOOK_RIGHT = new Vector3();
+
 export default function AnimatedGopherModel(props: AnimatedGopherProps) {
   const modelRef = useRef<Group>(null);
+  const partsRef = useRef<{
+    leftHand: Mesh | null;
+    leftEye: Mesh | null;
+    rightEye: Mesh | null;
+    leftPupil: Mesh | null;
+    rightPupil: Mesh | null;
+  }>({
+    leftHand: null,
+    leftEye: null,
+    rightEye: null,
+    leftPupil: null,
+    rightPupil: null,
+  });
+
   const { nodes, materials } = useGLTF(
     "/gopher.glb",
     true,
   ) as unknown as GLTFResult;
 
-  useFrame((state) => {
-    if (modelRef.current) {
-      const leftHand = modelRef.current.getObjectByName("left_hand") as Mesh;
-      if (leftHand) {
-        leftHand.rotation.y =
-          0.09 + Math.sin(state.clock.elapsedTime * 1.5) * 1.5;
+  useEffect(() => {
+    const root = modelRef.current;
+    if (!root) return;
+    partsRef.current = {
+      leftHand: root.getObjectByName("left_hand") as Mesh | null,
+      leftEye: root.getObjectByName("left_eye") as Mesh | null,
+      rightEye: root.getObjectByName("right_eye") as Mesh | null,
+      leftPupil: root.getObjectByName("left_pupil") as Mesh | null,
+      rightPupil: root.getObjectByName("right_pupil") as Mesh | null,
+    };
+  }, []);
+
+  useFrame((state, delta) => {
+    const { leftHand, leftEye, rightEye, leftPupil, rightPupil } =
+      partsRef.current;
+    if (leftHand) {
+      leftHand.rotation.y =
+        0.09 + Math.sin(state.clock.elapsedTime * 2.1) * 0.65;
+    }
+
+    if (leftEye && rightEye && leftPupil && rightPupil) {
+      const pointer = state.pointer;
+
+      leftEye.getWorldPosition(SCRATCH_LEFT_EYE);
+      rightEye.getWorldPosition(SCRATCH_RIGHT_EYE);
+
+      SCRATCH_RAY.set(pointer.x, pointer.y, 0.5).unproject(state.camera);
+      SCRATCH_RAY.sub(state.camera.position).normalize();
+      const distance =
+        Math.abs(SCRATCH_RAY.z) > 1e-4
+          ? -state.camera.position.z / SCRATCH_RAY.z
+          : 15;
+      SCRATCH_TARGET.copy(state.camera.position).addScaledVector(
+        SCRATCH_RAY,
+        distance,
+      );
+
+      if (state.size.width <= 768) {
+        SCRATCH_TARGET.x += pointer.x * 20;
+        SCRATCH_TARGET.y += pointer.y * 20;
       }
 
-      const leftEye = modelRef.current.getObjectByName("left_eye") as Mesh;
-      const rightEye = modelRef.current.getObjectByName("right_eye") as Mesh;
-      const leftPupil = modelRef.current.getObjectByName("left_pupil") as Mesh;
-      const rightPupil = modelRef.current.getObjectByName(
-        "right_pupil",
-      ) as Mesh;
+      SCRATCH_LOOK_LEFT.copy(SCRATCH_TARGET).sub(SCRATCH_LEFT_EYE);
+      SCRATCH_LOOK_RIGHT.copy(SCRATCH_TARGET).sub(SCRATCH_RIGHT_EYE);
 
-      if (leftEye && rightEye && leftPupil && rightPupil) {
-        const isMobile = window.innerWidth <= 768;
-        const pointer = state.pointer;
+      const maxOffset = 0.15;
+      const dampStep = Math.min(delta, 0.1);
 
-        const leftEyePosition = new Vector3();
-        const rightEyePosition = new Vector3();
-        leftEye.getWorldPosition(leftEyePosition);
-        rightEye.getWorldPosition(rightEyePosition);
+      leftEye.rotation.x = -0.295;
+      leftEye.rotation.y = -0.285;
 
-        const vector = new Vector3();
-        vector.set(pointer.x, pointer.y, 0.5);
-        vector.unproject(state.camera);
-        const dir = vector.sub(state.camera.position).normalize();
-        const distance = -state.camera.position.z / dir.z;
-        const lookTarget = state.camera.position
-          .clone()
-          .add(dir.multiplyScalar(distance));
+      const targetLeftX =
+        -0.255 + MathUtils.clamp(SCRATCH_LOOK_LEFT.x * 0.05, -maxOffset, maxOffset);
+      const targetLeftY =
+        0.994 + MathUtils.clamp(SCRATCH_LOOK_LEFT.y * 0.05, -maxOffset, maxOffset);
+      leftPupil.position.x = MathUtils.damp(
+        leftPupil.position.x,
+        targetLeftX,
+        10,
+        dampStep,
+      );
+      leftPupil.position.y = MathUtils.damp(
+        leftPupil.position.y,
+        targetLeftY,
+        10,
+        dampStep,
+      );
+      leftPupil.rotation.x = -0.296;
+      leftPupil.rotation.y = -0.009;
 
-        if (isMobile) {
-          lookTarget.add(new Vector3(pointer.x * 20, pointer.y * 20, 0));
-        }
+      rightEye.rotation.x = -0.282;
+      rightEye.rotation.y = 0.265;
 
-        const lookAtLeft = lookTarget.clone().sub(leftEyePosition);
-        const lookAtRight = lookTarget.clone().sub(rightEyePosition);
-
-        const maxOffset = 0.15;
-
-        leftEye.rotation.x = -0.295;
-        leftEye.rotation.y = -0.285;
-
-        const leftOffsetX = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, lookAtLeft.x * 0.05),
-        );
-        const leftOffsetY = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, lookAtLeft.y * 0.05),
-        );
-        leftPupil.position.x = -0.255 + leftOffsetX;
-        leftPupil.position.y = 0.994 + leftOffsetY;
-        leftPupil.rotation.x = -0.296;
-        leftPupil.rotation.y = -0.009;
-
-        rightEye.rotation.x = -0.282;
-        rightEye.rotation.y = 0.265;
-
-        const rightOffsetX = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, lookAtRight.x * 0.05),
-        );
-        const rightOffsetY = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, lookAtRight.y * 0.05),
-        );
-        rightPupil.position.x = 0.788 + rightOffsetX;
-        rightPupil.position.y = 0.871 + rightOffsetY;
-        rightPupil.rotation.x = 0.015;
-        rightPupil.rotation.y = -0.07;
-      }
+      const targetRightX =
+        0.788 + MathUtils.clamp(SCRATCH_LOOK_RIGHT.x * 0.05, -maxOffset, maxOffset);
+      const targetRightY =
+        0.871 + MathUtils.clamp(SCRATCH_LOOK_RIGHT.y * 0.05, -maxOffset, maxOffset);
+      rightPupil.position.x = MathUtils.damp(
+        rightPupil.position.x,
+        targetRightX,
+        10,
+        dampStep,
+      );
+      rightPupil.position.y = MathUtils.damp(
+        rightPupil.position.y,
+        targetRightY,
+        10,
+        dampStep,
+      );
+      rightPupil.rotation.x = 0.015;
+      rightPupil.rotation.y = -0.07;
     }
   });
 
@@ -214,3 +253,5 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
     </group>
   );
 }
+
+useGLTF.preload("/gopher.glb");

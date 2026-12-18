@@ -94,19 +94,20 @@ func mkSkill(name string, l profilepb.Skill_Level) skill {
 // terminal still shows something useful.
 var fallbackProfile = profileInfo{
 	name:  "AmirSalar Safaei",
-	title: "Software Engineer & System Architect",
-	bio: "Hello! I'm a passionate software engineer. The backend was unreachable, " +
+	title: "Technical Team Lead · Distributed Systems & Security",
+	bio: "Hello! I'm a software engineer and technical lead. The backend was unreachable, " +
 		"so this is a fallback bio — visit https://amirsalarsafaei.com for the real thing.",
 	currentFocus: "Backend unreachable — current focus unavailable.",
 	skills: []skill{
 		mkSkill("golang", profilepb.Skill_EXPERT),
 		mkSkill("python", profilepb.Skill_EXPERT),
+		mkSkill("typescript", profilepb.Skill_EXPERT),
 		mkSkill("rust", profilepb.Skill_PROFICIENT),
 		mkSkill("distributed-systems", profilepb.Skill_PASSION),
 	},
 	resume: resumeInfo{
 		fullName:  "AmirSalar Safaei Ghaderi",
-		email:     "amirsalarsafaeighaderi@gmail.com",
+		email:     "amirs.s.g.o@gmail.com",
 		githubURL: "https://github.com/amirsalarsafaei",
 	},
 	links: []profileLink{

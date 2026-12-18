@@ -3,7 +3,7 @@
 .aboutContainer {
   display: flex;
   gap: 1.25rem;
-  padding: 1.5rem;
+  padding: 1.25rem 1.5rem;
   align-items: stretch;
   height: calc(100dvh - #{$navbar-height});
   min-height: 32rem;
@@ -14,23 +14,25 @@
     align-items: center;
     height: auto;
     overflow: visible;
+    padding: 1rem;
   }
 }
 
 .terminal {
-  background-color: #011627;
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  background-color: $terminal-bg;
+  border: 1px solid $terminal-border;
+  border-radius: 10px;
+  box-shadow: $shadow-lg;
   display: flex;
   overflow: hidden;
   flex-direction: column;
-  flex: 1.6 1 0;
+  flex: 1.65 1 0;
   min-height: 0;
-  max-width: 960px;
+  max-width: 980px;
   font-family: $code-font;
 
   @media (max-width: 1200px) {
-    max-width: 900px;
+    max-width: 920px;
     width: 100%;
     min-height: 32rem;
   }
@@ -39,26 +41,26 @@
 .canvasContainer {
   position: relative;
   flex: 1 1 0;
-  min-width: 24rem;
+  min-width: 22rem;
   align-self: stretch;
   height: 100%;
-  border-radius: 8px;
+  border-radius: 10px;
   background:
     radial-gradient(
       circle at 25% 20%,
-      rgba(67, 217, 173, 0.18),
-      transparent 32%
+      rgba($accent-color, 0.14),
+      transparent 34%
     ),
     radial-gradient(
       circle at 75% 80%,
-      rgba(127, 90, 240, 0.16),
-      transparent 35%
+      rgba($secondary-color, 0.12),
+      transparent 38%
     ),
-    linear-gradient(135deg, #011627 0%, #0a0a1f 100%);
-  border: 1px solid rgba(67, 217, 173, 0.18);
+    linear-gradient(155deg, #070c0b 0%, #050807 100%);
+  border: 1px solid rgba($accent-color, 0.16);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.3),
-    inset 0 0 45px rgba(67, 217, 173, 0.08);
+    $shadow-lg,
+    inset 0 0 42px rgba($accent-color, 0.06);
   overflow: hidden;
 
   &::before {
@@ -67,8 +69,8 @@
     inset: 0;
     pointer-events: none;
     background:
-      linear-gradient(rgba(67, 217, 173, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(67, 217, 173, 0.04) 1px, transparent 1px);
+      linear-gradient(rgba($accent-color, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba($accent-color, 0.035) 1px, transparent 1px);
     background-size: 28px 28px;
     mask-image: radial-gradient(circle at center, black, transparent 78%);
     z-index: 1;
@@ -76,12 +78,11 @@
 
   @media (max-width: 1200px) {
     position: relative;
-    top: auto;
     flex: none;
     width: 100%;
     min-width: 0;
-    max-width: 900px;
-    height: 30rem;
+    max-width: 920px;
+    height: 28rem;
   }
 }
 
@@ -89,23 +90,23 @@
   position: absolute;
   left: 1rem;
   right: 1rem;
-  bottom: 0.8rem;
+  bottom: 0.85rem;
   z-index: 2;
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  color: rgba(214, 222, 235, 0.72);
-  font-family: monospace;
+  color: rgba($text-bright, 0.78);
+  font-family: $code-font;
   font-size: 0.72rem;
   letter-spacing: 0.02em;
   pointer-events: none;
 
   span {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid rgba(67, 217, 173, 0.16);
+    padding: 0.25rem 0.6rem;
+    border: 1px solid rgba($accent-color, 0.2);
     border-radius: 999px;
-    background: rgba(1, 17, 29, 0.72);
-    backdrop-filter: blur(6px);
+    background: rgba($primary-bg, 0.76);
+    backdrop-filter: blur(8px);
   }
 
   @media (max-width: 520px) {
@@ -118,28 +119,29 @@
   justify-content: center;
   align-items: center;
   height: 100%;
-  color: #43d9ad;
-  font-family: monospace;
-  font-size: 1.2rem;
+  color: $accent-color;
+  font-family: $code-font;
+  font-size: 0.95rem;
 }
 
 .terminalHeader {
-  background-color: #01111d;
-  padding: 0.5rem;
+  background-color: $terminal-chrome;
+  padding: 0.55rem 0.85rem;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #033042;
+  gap: 0.75rem;
+  border-bottom: 1px solid $terminal-border;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .buttons {
   display: flex;
-  gap: 8px;
-  margin-right: 1rem;
+  gap: 7px;
 
   span {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
   }
 }
@@ -157,22 +159,51 @@
 }
 
 .termTitle {
-  color: #607b96;
-  font-family: monospace;
-  font-size: 0.9rem;
+  color: $terminal-muted;
+  font-family: $code-font;
+  font-size: 0.82rem;
+}
+
+.sectionNav {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.sectionPill {
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba($secondary-color, 0.2);
+  background: rgba($secondary-color, 0.06);
+  color: $text-color;
+  font-size: 0.72rem;
+  text-decoration: none;
+  transition:
+    color $transition-speed ease,
+    border-color $transition-speed ease,
+    background-color $transition-speed ease;
+
+  &:hover {
+    color: $highlight-color;
+    border-color: rgba($accent-color, 0.48);
+    background: rgba($accent-color, 0.14);
+  }
 }
 
 .terminalBody {
-  padding: 1.5rem;
-  color: #a2b3c6;
-  font-family: monospace;
+  padding: 1.4rem 1.65rem 1.75rem;
+  color: $terminal-text;
+  font-family: $code-font;
   line-height: 1.65;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-behavior: smooth;
   flex-grow: 1;
 
   scrollbar-width: thin;
-  scrollbar-color: rgba(67, 217, 173, 0.35) transparent;
+  scrollbar-color: rgba($accent-color, 0.35) transparent;
 
   &::-webkit-scrollbar {
     width: 8px;
@@ -183,22 +214,28 @@
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(67, 217, 173, 0.25);
+    background: rgba($accent-color, 0.25);
     border-radius: 999px;
 
     &:hover {
-      background: rgba(67, 217, 173, 0.45);
+      background: rgba($accent-color, 0.45);
     }
+  }
+
+  @media (max-width: 640px) {
+    padding: 1rem 1rem 1.25rem;
   }
 }
 
 .line {
-  margin: 0.75rem 0 0.5rem;
-  font-size: 0.92rem;
+  margin: 0.65rem 0 0.55rem;
+  font-size: 0.9rem;
+  scroll-margin-top: 1rem;
 }
 
 .promptUser {
-  color: #43d9ad;
+  color: $accent-color;
+  font-weight: 600;
 }
 
 .promptAt,
@@ -207,38 +244,33 @@
 }
 
 .promptHost {
-  color: #7f5af0;
+  color: $terminal-violet;
+  font-weight: 600;
 }
 
 .promptPath {
-  color: #ffcc66;
+  color: $terminal-amber;
   margin-left: 0.1rem;
 }
 
 .promptDollar {
-  color: #43d9ad;
+  color: $accent-color;
   margin-left: 0.35rem;
 }
 
 .promptCmd {
-  color: #d6deeb;
-}
-
-// Kept for the (rare) callers that still use the flat prompt class.
-.prompt {
-  color: #43d9ad;
-  margin-right: 0.5rem;
+  color: $text-bright;
 }
 
 .divider {
   border: 0;
   height: 1px;
-  margin: 1rem 0 0.75rem;
+  margin: 1.25rem 0 0.85rem;
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(67, 217, 173, 0.22),
-    rgba(127, 90, 240, 0.22),
+    rgba($accent-color, 0.22),
+    rgba($terminal-violet, 0.2),
     transparent
   );
 }
@@ -248,9 +280,10 @@
     white-space: pre-wrap;
     word-wrap: break-word;
     margin: 0.25rem 0;
+    font-family: $code-font;
 
     a {
-      color: #43d9ad;
+      color: $accent-color;
       text-decoration: none;
 
       &:hover {
@@ -260,32 +293,106 @@
   }
 }
 
+// ── Markdown rendering inside terminal sections ────────────────────────────
+.mdFlow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: $terminal-text;
+}
+
+.mdSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mdH1 {
+  margin: 0.25rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: $highlight-color;
+}
+
+.mdH2 {
+  margin: 0.2rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #b48bff;
+}
+
+.mdParagraph {
+  margin: 0;
+  line-height: 1.7;
+  color: #b9c9d8;
+}
+
+.mdStrong {
+  color: $text-bright;
+  font-weight: 600;
+}
+
+.mdList {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+
+  li {
+    position: relative;
+    padding-left: 1.15rem;
+    line-height: 1.6;
+    color: #b4c4d4;
+
+    &::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: $accent-color;
+    }
+  }
+}
+
+.mdQuote {
+  margin: 0.15rem 0 0;
+  padding: 0.65rem 0.9rem;
+  border-left: 3px solid $accent-color;
+  border-radius: 0 6px 6px 0;
+  background: rgba($accent-color, 0.06);
+  color: $text-bright;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+// ── Neofetch ───────────────────────────────────────────────────────────────
 .neofetch {
   display: flex;
-  gap: 1.25rem;
+  gap: 1.35rem;
   align-items: flex-start;
   margin: 0.5rem 0 0.25rem;
-  padding: 0.75rem 0.25rem 0.5rem;
+  padding: 0.65rem 0.2rem 0.4rem;
 
   @media (max-width: 640px) {
     flex-direction: column;
     align-items: center;
-    text-align: left;
   }
 }
 
 .neofetchInfo {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.2rem;
   min-width: 0;
-  padding-top: 0.25rem;
+  padding-top: 0.2rem;
   flex: 1;
 }
 
 .neofetchHeader {
   font-size: 0.95rem;
-  margin-bottom: 0.1rem;
+  margin-bottom: 0.05rem;
 }
 
 .neofetchRule {
@@ -299,12 +406,12 @@
 .neofetchRow {
   display: flex;
   gap: 0.5rem;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.5;
 }
 
 .neofetchLabel {
-  color: #7f5af0;
+  color: #b48bff;
   min-width: 5.5ch;
 }
 
@@ -313,46 +420,55 @@
 }
 
 .neofetchValue {
-  color: #d6deeb;
+  color: $text-bright;
   word-break: break-word;
 }
 
 .avatar {
-  width: 180px;
-  height: 180px;
+  width: 176px;
+  height: 176px;
   object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid rgba(67, 217, 173, 0.4);
+  border-radius: 10px;
+  border: 1px solid rgba($accent-color, 0.42);
   box-shadow:
-    0 0 20px rgba(67, 217, 173, 0.15),
-    0 0 60px rgba(127, 90, 240, 0.08);
+    0 0 24px rgba($accent-color, 0.14),
+    0 0 60px rgba($terminal-violet, 0.08);
   flex-shrink: 0;
 }
 
+// ── Skills ─────────────────────────────────────────────────────────────────
+.skillsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
 .skillGroup {
-  margin: 0.5rem 0 0.75rem;
+  margin: 0.25rem 0;
 
   pre {
     margin: 0.25rem 0;
     white-space: pre;
+    font-size: 0.84rem;
+    line-height: 1.65;
   }
 }
 
 .skillGroupTitle {
-  color: #7f5af0;
-  font-size: 0.85rem;
+  color: #b48bff;
+  font-size: 0.82rem;
   letter-spacing: 0.05em;
   text-transform: lowercase;
-  margin-bottom: 0.35rem;
-  opacity: 0.85;
+  margin-bottom: 0.3rem;
+  opacity: 0.9;
 }
 
 .skillName {
-  color: #d6deeb;
+  color: $text-bright;
 }
 
 .barEmpty {
-  color: #29394d;
+  color: #243544;
 }
 
 .levelExpert {
@@ -360,7 +476,7 @@
 }
 
 .levelProficient {
-  color: #43d9ad;
+  color: $accent-color;
 }
 
 .levelPassion {
@@ -368,17 +484,16 @@
 }
 
 .levelLearning {
-  color: #ffcc66;
+  color: $terminal-amber;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  margin-top: 0.75rem;
-  font-size: 0.78rem;
-  color: #607b96;
-  opacity: 0.9;
+  gap: 0.75rem 1.1rem;
+  margin-top: 0.65rem;
+  font-size: 0.76rem;
+  color: $terminal-muted;
 }
 
 .legendChip {
@@ -388,19 +503,23 @@
   letter-spacing: 0.02em;
 }
 
+// ── Links ──────────────────────────────────────────────────────────────────
 .links {
+  font-size: 0.88rem;
+
   a {
-    color: #43d9ad;
+    color: $accent-color;
     text-decoration: none;
 
     &:hover {
       text-decoration: underline;
+      color: $highlight-color;
     }
   }
 }
 
 .linkLabel {
-  color: #7f5af0;
+  color: #b48bff;
 }
 
 .linkFooter {
@@ -408,44 +527,171 @@
   font-style: italic;
 }
 
+// ── Resume ─────────────────────────────────────────────────────────────────
 .resumeContent {
-  margin: 0.5rem 0 1.5rem;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.resumeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.35rem;
 
   h1 {
-    font-size: 1.7rem;
-    margin-bottom: 0.4rem;
-    color: #d6deeb;
-    letter-spacing: -0.01em;
+    font-size: 1.55rem;
+    margin: 0 0 0.35rem;
+    color: $text-bright;
+    letter-spacing: -0.015em;
   }
+}
 
-  .contact {
-    margin-bottom: 1.5rem;
-    color: #607b96;
+.contact {
+  margin: 0;
+  color: $terminal-muted;
+  font-size: 0.86rem;
 
-    a {
-      color: var(--highlight-color);
-      text-decoration: none;
+  a {
+    color: $accent-color;
+    text-decoration: none;
 
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-  }
-
-  section {
-    margin-bottom: 1.5rem;
-
-    h2 {
-      color: var(--highlight-color);
-      font-family: var(--code-font);
-      margin-bottom: 0.75rem;
-      font-size: 1.15rem;
+    &:hover {
+      color: $highlight-color;
+      text-decoration: underline;
     }
   }
 }
 
+.resumeActions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.actionButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.68rem;
+  border-radius: 6px;
+  border: 1px solid rgba($accent-color, 0.32);
+  background: rgba($accent-color, 0.08);
+  color: $highlight-color;
+  font-family: $code-font;
+  font-size: 0.76rem;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color $transition-speed ease,
+    border-color $transition-speed ease;
+
+  &:hover {
+    background: rgba($accent-color, 0.18);
+    border-color: rgba($highlight-color, 0.65);
+  }
+}
+
+.actionPrimary {
+  background: rgba($accent-color, 0.18);
+  border-color: rgba($highlight-color, 0.55);
+  font-weight: 600;
+
+  &:hover {
+    background: rgba($accent-color, 0.28);
+    border-color: $highlight-color;
+  }
+}
+
+.resumeSection {
+  margin-bottom: 1.35rem;
+
+  h2 {
+    color: $highlight-color;
+    font-family: $code-font;
+    margin: 0 0 0.55rem;
+    font-size: 1.02rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+}
+
+.resumeCard {
+  padding: 0.9rem 1.05rem;
+  background: rgba($primary-bg, 0.55);
+  border: 1px solid rgba($secondary-color, 0.16);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+  line-height: 1.62;
+  color: #bac9d6;
+}
+
+.resumeSpacer {
+  height: 0.45rem;
+}
+
+.resumeEntryHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin-top: 0.15rem;
+}
+
+.resumeEntryBadge {
+  display: inline-block;
+  padding: 0.1rem 0.48rem;
+  border-radius: 5px;
+  border: 1px solid rgba($accent-color, 0.32);
+  background: rgba($accent-color, 0.1);
+  color: $highlight-color;
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
+.resumeEntryMeta {
+  color: $text-bright;
+  font-weight: 500;
+}
+
+.resumeTextLine {
+  color: $terminal-muted;
+  font-size: 0.84rem;
+}
+
+.resumeBullet {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  gap: 0.3rem;
+  align-items: baseline;
+  color: #c8d6e3;
+}
+
+.resumeBulletMark {
+  color: $accent-color;
+  font-size: 0.85em;
+}
+
+.resumeSubBullet {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  align-items: baseline;
+  color: $terminal-text;
+  font-size: 0.83rem;
+}
+
+.resumeSubMark {
+  color: #b48bff;
+}
+
 .cursor {
-  color: #43d9ad;
+  color: $accent-color;
   animation: blink 1s step-end infinite;
 }
 
@@ -456,5 +702,80 @@
   }
   50% {
     opacity: 0;
+  }
+}
+
+// ── Clean PDF / Print output ───────────────────────────────────────────────
+@media print {
+  .aboutContainer {
+    display: block;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .canvasContainer,
+  .terminalHeader,
+  .resumeActions,
+  .line,
+  .divider,
+  .neofetch,
+  .content {
+    display: none !important;
+  }
+
+  .terminal {
+    max-width: none;
+    background: #ffffff;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .terminalBody {
+    padding: 0;
+    overflow: visible;
+    color: #111827;
+  }
+
+  .resumeHeader h1 {
+    color: #000000;
+  }
+
+  .contact,
+  .contact a {
+    color: #374151;
+  }
+
+  .resumeSection {
+    break-inside: avoid;
+
+    h2 {
+      color: #0f766e;
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 0.2rem;
+    }
+  }
+
+  .resumeCard {
+    background: transparent;
+    border: 0;
+    padding: 0.25rem 0;
+    color: #1f2937;
+  }
+
+  .resumeEntryBadge {
+    background: #f0fdfa;
+    border-color: #99f6e4;
+    color: #0f766e;
+  }
+
+  .resumeEntryMeta,
+  .resumeBullet {
+    color: #111827;
+  }
+
+  .resumeTextLine,
+  .resumeSubBullet {
+    color: #4b5563;
   }
 }

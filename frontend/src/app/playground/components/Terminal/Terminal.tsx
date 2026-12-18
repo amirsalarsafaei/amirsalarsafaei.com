@@ -555,7 +555,7 @@ export function Terminal({ focused }: TerminalProps) {
             <span className="prompt__symbol">$</span>
           </span>
           <div
-            className="cmd-input-wrapper"
+            className={`cmd-input-wrapper${focused ? " cmd-input-wrapper--focused" : ""}`}
             style={{ "--cursor-position": `${caret}` } as React.CSSProperties}
           >
             <input

@@ -34,12 +34,14 @@ import { OrbitControls, Grid, ContactShadows } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import CameraControlsUI from "./CameraControlsUI";
 
-const mobilePosition = [0, 15, 50];
-const mobileTarget = [0, 10, 0];
-const desktopPosition = [0, 15, 25];
-const desktopTarget = [0, 10, 0];
-const keyboardPosition: [number, number, number] = [0, 11, 18];
-const keyboardTarget: [number, number, number] = [0, 1.2, -1.5];
+type Vec3 = [number, number, number];
+
+const mobilePosition: Vec3 = [0, 15, 50];
+const mobileTarget: Vec3 = [0, 10, 0];
+const desktopPosition: Vec3 = [0, 15, 25];
+const desktopTarget: Vec3 = [0, 10, 0];
+const keyboardPosition: Vec3 = [0, 11, 18];
+const keyboardTarget: Vec3 = [0, 1.2, -1.5];
 
 const useIsMobile = () => {
   const [isMobile, setIsMobile] = useState(false);
@@ -60,19 +62,52 @@ const useIsMobile = () => {
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 
+function getPresetPose(
+  view: string,
+  isMobile: boolean,
+): { position: Vec3; target: Vec3 } {
+  switch (view) {
+    case "gopher":
+      return {
+        position: [2, 10.81, 14.24],
+        target: [-2.84, 9.44, 5.96],
+      };
+    case "music":
+      return {
+        position: [10.8, 5.2, 10.8],
+        target: [17.0, 3.1, -1.2],
+      };
+    case "tux":
+      return {
+        position: [2.26, 9.68, 8.74],
+        target: [5.67, 8.97, 1.66],
+      };
+    case "screen":
+      return {
+        position: [0, 11.4, 10.5],
+        target: [0, 8.2, -3.5],
+      };
+    case "keyboard":
+      return {
+        position: keyboardPosition,
+        target: keyboardTarget,
+      };
+    default:
+      return isMobile
+        ? { position: mobilePosition, target: mobileTarget }
+        : { position: desktopPosition, target: desktopTarget };
+  }
+}
+
 // Browsers stop requestAnimationFrame for hidden tabs, so the first frame
 // after the tab comes back carries the whole hidden duration as its delta —
-// animations snap and anything doing time integration lurches. three's Clock
-// has no built-in clamp, so discard the gap when the page becomes visible
-// again. Rendering is also suspended while hidden: there is nothing to show,
-// and it saves GPU time (and, on some drivers, a context reset).
+// animations snap and anything doing time integration lurches.
 function SceneLifecycle() {
   const clock = useThree((state) => state.clock);
   const setFrameloop = useThree((state) => state.setFrameloop);
 
   useEffect(() => {
     const resume = () => {
-      // Keep elapsedTime continuous while making the next getDelta() ~0.
       clock.oldTime = performance.now();
       setFrameloop("always");
     };
@@ -98,10 +133,7 @@ function SceneLifecycle() {
   return null;
 }
 
-// A soft radial wash painted on the back wall. The wall is 140 units away from
-// the camera, so with a few point lights it reads as a flat slab; this gives
-// the room a lit focal area behind the mascots and a gradient into the dark at
-// the edges instead.
+// A soft radial wash painted on the back wall.
 function BackdropGlow() {
   const texture = useMemo(() => {
     const size = 512;
@@ -118,10 +150,8 @@ function BackdropGlow() {
       size * 0.55,
       size * 0.5,
     );
-    // Broad, low-contrast wash: enough to keep the far wall from going black,
-    // without reading as a spotlight with no fixture.
-    gradient.addColorStop(0, "rgba(52, 116, 98, 0.5)");
-    gradient.addColorStop(0.4, "rgba(28, 70, 59, 0.3)");
+    gradient.addColorStop(0, "rgba(67, 217, 173, 0.42)");
+    gradient.addColorStop(0.38, "rgba(28, 76, 63, 0.28)");
     gradient.addColorStop(0.75, "rgba(10, 28, 23, 0.1)");
     gradient.addColorStop(1, "rgba(3, 9, 7, 0)");
     ctx.fillStyle = gradient;
@@ -136,7 +166,7 @@ function BackdropGlow() {
   if (!texture) return null;
 
   return (
-    <mesh position={[0, 18, -69.9]}>
+    <mesh position={[0, 18, -69.85]}>
       <planeGeometry args={[134, 42]} />
       <meshBasicMaterial
         map={texture}
@@ -148,9 +178,31 @@ function BackdropGlow() {
   );
 }
 
-// A sparse drift of motes through the lit volume. At this size they are only
-// visible where the spot and wall washes hit them, which is the point: they
-// give the still room a sense of depth without becoming a particle effect.
+// Subtle low-profile studio mat framing the hero laptop and mascots so they
+// feel grounded on the floor grid rather than floating over raw lines.
+function WorkspaceMat() {
+  return (
+    <group position={[0, 0.03, -4.2]}>
+      <mesh receiveShadow>
+        <boxGeometry args={[32, 0.06, 21]} />
+        <meshStandardMaterial
+          color="#0e1714"
+          roughness={0.88}
+          metalness={0.08}
+        />
+      </mesh>
+      <mesh position={[0, 0.035, 10.52]}>
+        <boxGeometry args={[32.12, 0.03, 0.08]} />
+        <meshBasicMaterial color="#2bbc8a" transparent opacity={0.35} />
+      </mesh>
+      <mesh position={[0, 0.035, -10.52]}>
+        <boxGeometry args={[32.12, 0.03, 0.08]} />
+        <meshBasicMaterial color="#2bbc8a" transparent opacity={0.22} />
+      </mesh>
+    </group>
+  );
+}
+
 function DustMotes({ count = 90 }: { count?: number }) {
   const pointsRef = useRef<THREE.Points>(null);
 
@@ -177,7 +229,7 @@ function DustMotes({ count = 90 }: { count?: number }) {
         size={0.22}
         color="#a9ddcd"
         transparent
-        opacity={0.16}
+        opacity={0.18}
         depthWrite={false}
         sizeAttenuation
         blending={THREE.AdditiveBlending}
@@ -186,9 +238,6 @@ function DustMotes({ count = 90 }: { count?: number }) {
   );
 }
 
-// The laptop screen is an HTML overlay; this light makes it actually cast a
-// soft, slightly breathing glow onto the desk around it. It fades out when the
-// laptop is powered off, matching the screen and keyboard backlight.
 function ScreenGlow({ powered }: { powered: boolean }) {
   const lightRef = useRef<THREE.PointLight>(null);
   const current = useRef(0);
@@ -207,7 +256,7 @@ function ScreenGlow({ powered }: { powered: boolean }) {
     <pointLight
       ref={lightRef}
       position={[0, 6.4, -6.1]}
-      color="#61afef"
+      color="#5ef2c2"
       intensity={0}
       distance={24}
       decay={2}
@@ -215,14 +264,85 @@ function ScreenGlow({ powered }: { powered: boolean }) {
   );
 }
 
-const Controls = ({ currentView }: { currentView: string }) => {
+interface ViewRequest {
+  view: string;
+  nonce: number;
+}
+
+const Controls = ({
+  viewRequest,
+  onUserOrbit,
+}: {
+  viewRequest: ViewRequest;
+  onUserOrbit: () => void;
+}) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
   const isMobile = useIsMobile();
 
-  // Keep camera + target inside the room after every OrbitControls update.
-  useFrame(() => {
-    if (!controlsRef.current) return;
+  const animatingRef = useRef(false);
+  const desiredPosRef = useRef(new THREE.Vector3(...desktopPosition));
+  const desiredTargetRef = useRef(new THREE.Vector3(...desktopTarget));
+  const initializedRef = useRef(false);
+
+  // Smoothly damp toward preset camera poses, yielding immediately if the user
+  // starts dragging or zooming manually.
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    if (animatingRef.current) {
+      const step = Math.min(delta, 0.1);
+      const lambda = 6.5;
+      camera.position.x = THREE.MathUtils.damp(
+        camera.position.x,
+        desiredPosRef.current.x,
+        lambda,
+        step,
+      );
+      camera.position.y = THREE.MathUtils.damp(
+        camera.position.y,
+        desiredPosRef.current.y,
+        lambda,
+        step,
+      );
+      camera.position.z = THREE.MathUtils.damp(
+        camera.position.z,
+        desiredPosRef.current.z,
+        lambda,
+        step,
+      );
+
+      controls.target.x = THREE.MathUtils.damp(
+        controls.target.x,
+        desiredTargetRef.current.x,
+        lambda,
+        step,
+      );
+      controls.target.y = THREE.MathUtils.damp(
+        controls.target.y,
+        desiredTargetRef.current.y,
+        lambda,
+        step,
+      );
+      controls.target.z = THREE.MathUtils.damp(
+        controls.target.z,
+        desiredTargetRef.current.z,
+        lambda,
+        step,
+      );
+
+      if (
+        camera.position.distanceTo(desiredPosRef.current) < 0.04 &&
+        controls.target.distanceTo(desiredTargetRef.current) < 0.04
+      ) {
+        camera.position.copy(desiredPosRef.current);
+        controls.target.copy(desiredTargetRef.current);
+        animatingRef.current = false;
+      }
+      controls.update();
+    }
+
     camera.position.x = clamp(
       camera.position.x,
       -ROOM_HALF_W + CAM_PAD,
@@ -235,108 +355,102 @@ const Controls = ({ currentView }: { currentView: string }) => {
     );
     camera.position.y = clamp(camera.position.y, 1, ROOM_HEIGHT - CAM_PAD);
 
-    const target = controlsRef.current.target as THREE.Vector3;
+    const target = controls.target as THREE.Vector3;
     target.x = clamp(target.x, -ROOM_HALF_W + CAM_PAD, ROOM_HALF_W - CAM_PAD);
     target.z = clamp(target.z, -ROOM_HALF_D + CAM_PAD, ROOM_HALF_D - CAM_PAD);
     target.y = clamp(target.y, 1, ROOM_HEIGHT - CAM_PAD);
   });
 
-  const updateCameraPosition = useCallback(
-    (position: [number, number, number], target: [number, number, number]) => {
-      if (controlsRef.current) {
-        camera.position.set(position[0], position[1], position[2]);
-        controlsRef.current.target.set(target[0], target[1], target[2]);
-        controlsRef.current.update();
-      }
-    },
-    [camera],
-  );
-
   useEffect(() => {
-    const position = isMobile ? mobilePosition : desktopPosition;
-    const target = isMobile ? mobileTarget : desktopTarget;
-    updateCameraPosition(
-      [position[0], position[1], position[2]],
-      [target[0], target[1], target[2]],
-    );
-  }, [isMobile, updateCameraPosition]);
+    const pose = getPresetPose(viewRequest.view, isMobile);
+    desiredPosRef.current.set(...pose.position);
+    desiredTargetRef.current.set(...pose.target);
 
-  useEffect(() => {
-    switch (currentView) {
-      case "gopher":
-        updateCameraPosition([2, 10.81, 14.24], [-2.84, 9.44, 5.96]);
-        break;
-      case "music":
-        // Closer than the room view: the player is the subject here, and the
-        // LCD copy only resolves once the camera is inside ~14 units.
-        updateCameraPosition([10.8, 5.2, 10.8], [17.0, 3.1, -1.2]);
-        break;
-      case "tux":
-        updateCameraPosition([2.26, 9.68, 8.74], [5.67, 8.97, 1.66]);
-        break;
-      case "screen":
-        updateCameraPosition([0, 12, 10], [0, 10, 0]);
-        break;
-      case "keyboard":
-        updateCameraPosition(keyboardPosition, keyboardTarget);
-        break;
-      default: {
-        const position = isMobile ? mobilePosition : desktopPosition;
-        const target = isMobile ? mobileTarget : desktopTarget;
-
-        updateCameraPosition(
-          [position[0], position[1], position[2]],
-          [target[0], target[1], target[2]],
-        );
-      }
+    if (!initializedRef.current && controlsRef.current) {
+      initializedRef.current = true;
+      camera.position.set(...pose.position);
+      controlsRef.current.target.set(...pose.target);
+      controlsRef.current.update();
+      return;
     }
-  }, [currentView, isMobile, updateCameraPosition]);
+
+    animatingRef.current = true;
+  }, [viewRequest, isMobile, camera]);
+
+  const handleControlStart = useCallback(() => {
+    if (animatingRef.current) {
+      animatingRef.current = false;
+    }
+    onUserOrbit();
+  }, [onUserOrbit]);
 
   return (
     <OrbitControls
       ref={controlsRef}
+      onStart={handleControlStart}
       minPolarAngle={Math.PI / 4}
       maxPolarAngle={Math.PI / 1.5}
       minDistance={5}
-      maxDistance={50}
+      maxDistance={52}
       enablePan={true}
       enableZoom={true}
       enableRotate={true}
-      dampingFactor={0.05}
-      rotateSpeed={0.5}
+      enableDamping={true}
+      dampingFactor={0.06}
+      rotateSpeed={0.55}
     />
   );
 };
 
 export default function Playground() {
   const isMobile = useIsMobile();
-  const [currentView, setCurrentView] = useState("default");
+  const [viewRequest, setViewRequest] = useState<ViewRequest>({
+    view: "default",
+    nonce: 0,
+  });
+  const [activeView, setActiveView] = useState<string>("default");
   const [laptopPowered, setLaptopPowered] = useState(true);
+
+  const handleViewChange = useCallback((view: string) => {
+    setActiveView(view);
+    setViewRequest((prev) => ({ view, nonce: prev.nonce + 1 }));
+  }, []);
+
+  const handleUserOrbit = useCallback(() => {
+    setActiveView((current) => (current === "custom" ? current : "custom"));
+  }, []);
 
   return (
     <div className="playground-container">
-      <CameraControlsUI onViewChange={setCurrentView} />
+      <CameraControlsUI
+        activeView={activeView}
+        laptopPowered={laptopPowered}
+        onViewChange={handleViewChange}
+        onPowerToggle={() => setLaptopPowered((on) => !on)}
+      />
       <Canvas
         className="playground"
-        gl={{ toneMappingExposure: 0.9 }}
+        dpr={[1, 2]}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 0.94,
+        }}
         camera={{
-          position: isMobile
-            ? [mobilePosition[0], mobilePosition[1], mobilePosition[2]]
-            : [desktopPosition[0], desktopPosition[1], desktopPosition[2]],
-          rotation: [10, 5, 200],
+          position: isMobile ? mobilePosition : desktopPosition,
           fov: 45,
         }}
       >
         <Suspense fallback={null}>
           <SceneLifecycle />
-          <fog attach="fog" args={["#08120f", 85, 260]} />
-          <ambientLight color={"#d7e6e0"} intensity={0.14} />
-          <hemisphereLight args={["#6b8b80", "#1e2b26", 0.26]} />
+          <fog attach="fog" args={["#07100d", 85, 250]} />
+          <ambientLight color={"#d7e6e0"} intensity={0.16} />
+          <hemisphereLight args={["#6b8b80", "#1e2b26", 0.28]} />
           <RoomStructure />
           <RoomProps />
           <BackdropGlow />
           <DustMotes />
-          <StudioEnvironment intensity={0.38} />
+          <StudioEnvironment intensity={0.4} />
 
           {/* Key — warm, high front-right */}
           <directionalLight
@@ -347,16 +461,16 @@ export default function Playground() {
           {/* Fill — soft and cool from the front-left */}
           <directionalLight
             position={[-18, 14, 12]}
-            intensity={0.4}
+            intensity={0.42}
             color="#7fb6d9"
           />
           {/* Rim — teal from behind, separates silhouettes from the room */}
           <directionalLight
             position={[0, 18, -30]}
-            intensity={0.6}
+            intensity={0.65}
             color="#4fd8b0"
           />
-          {/* Soft overhead fill so the ceiling and upper walls are not a void */}
+          {/* Soft overhead fill */}
           <pointLight
             position={[0, 26, 4]}
             intensity={55}
@@ -379,9 +493,7 @@ export default function Playground() {
             decay={2}
             color="#4fc3f7"
           />
-          {/* Wall wash behind the laptop, so the far wall reads as a wall
-              instead of a black void. Point lights sit close to it on purpose:
-              with decay=2 their reach falls off long before the wall does. */}
+          {/* Wall wash behind the laptop */}
           <pointLight
             position={[-36, 20, -58]}
             intensity={170}
@@ -408,6 +520,7 @@ export default function Playground() {
           />
 
           <group position={[0, 0, 0]}>
+            <WorkspaceMat />
             <Grid
               position={[0, 0.1, 0]}
               args={[75, 75]}
@@ -418,15 +531,15 @@ export default function Playground() {
               sectionThickness={1}
               sectionColor="#164452"
               fadeDistance={100}
-              fadeStrength={1}
+              fadeStrength={1.15}
               followCamera={false}
               infiniteGrid={true}
             />
             <ContactShadows
-              position={[0, 0.2, 0]}
-              opacity={0.5}
+              position={[0, 0.14, 0]}
+              opacity={0.52}
               scale={50}
-              blur={2.5}
+              blur={2.4}
               far={20}
               resolution={512}
               color="#000000"
@@ -452,7 +565,10 @@ export default function Playground() {
             rotation={[0, 0.7, 0]}
           />
           <Screen powered={laptopPowered} />
-          <Controls currentView={currentView} />
+          <Controls
+            viewRequest={viewRequest}
+            onUserOrbit={handleUserOrbit}
+          />
         </Suspense>
       </Canvas>
       <Loading />

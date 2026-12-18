@@ -39,15 +39,14 @@
 .navbar-brand {
   font-family: $code-font;
   color: $highlight-color;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   margin: 0;
   cursor: pointer;
   transition: color $transition-speed ease;
   text-decoration: none;
-  color: inherit;
 
   &:hover {
-    color: $hover-color;
+    color: $accent-color;
     &::after {
       content: "_";
       animation: blink 1s infinite;
@@ -140,21 +139,24 @@
 
 .nav-item {
   position: relative;
-  padding: 0 2rem;
+  padding: 0 1.65rem;
 
   &::before {
     content: "";
     position: absolute;
-    bottom: -2px;
-    left: 0;
-    width: 0;
+    bottom: -4px;
+    left: 1rem;
+    right: 1rem;
     height: 2px;
     background: $highlight-color;
-    transition: width $transition-speed ease;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform $transition-speed ease;
   }
 
-  &:hover::before {
-    width: 100%;
+  &:hover::before,
+  &.is-active::before {
+    transform: scaleX(1);
   }
 }
 
@@ -162,10 +164,13 @@
   color: $text-color;
   text-decoration: none;
   font-family: $code-font;
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   transition: color $transition-speed ease;
   position: relative;
-  transform: translateX(5px);
+
+  &.is-active {
+    color: $highlight-color;
+  }
 
   &:hover {
     color: $highlight-color;
@@ -173,17 +178,17 @@
     &::before {
       content: "<";
       position: absolute;
-      left: -15px;
+      left: -14px;
       opacity: 0.5;
-      animation: slideIn 0.3s ease;
+      animation: slideIn 0.25s ease;
     }
 
     &::after {
       content: "/>";
       position: absolute;
-      right: -20px;
+      right: -19px;
       opacity: 0.5;
-      animation: slideIn 0.3s ease;
+      animation: slideIn 0.25s ease;
     }
   }
 }
@@ -191,9 +196,11 @@
 .navbar-hamburger {
   display: none;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   cursor: pointer;
   padding: 0.5rem;
+  border: 0;
+  background: transparent;
   z-index: 2;
 
   @media (max-width: $mobile-breakpoint) {
@@ -202,17 +209,26 @@
 
   span {
     display: block;
-    width: 25px;
+    width: 24px;
     height: 2px;
     background-color: $text-color;
-    transition: all $transition-speed ease;
+    transition:
+      transform $transition-speed ease,
+      opacity $transition-speed ease,
+      background-color $transition-speed ease;
+  }
 
-    &:nth-child(1) {
-      transform-origin: top left;
+  &.is-open {
+    span:nth-child(1) {
+      transform: translateY(7px) rotate(45deg);
     }
 
-    &:nth-child(3) {
-      transform-origin: bottom left;
+    span:nth-child(2) {
+      opacity: 0;
+    }
+
+    span:nth-child(3) {
+      transform: translateY(-7px) rotate(-45deg);
     }
   }
 
@@ -289,5 +305,11 @@
 @media (prefers-color-scheme: dark) {
   .navbar {
     box-shadow: 0 2px 20px rgba(0, 0, 0, 0.2);
+  }
+}
+
+@media print {
+  .navbar {
+    display: none !important;
   }
 }

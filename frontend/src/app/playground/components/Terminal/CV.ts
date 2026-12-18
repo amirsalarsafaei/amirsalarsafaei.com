@@ -1,70 +1,105 @@
 const cv = `Name: AmirSalar Safaei Ghaderi
 Contact Information:
 
-Email: amirsalarsafaeighaderi@gmail.com
+Email: amirs.s.g.o@gmail.com
 GitHub: github.com/amirsalarsafaei
+Website: amirsalarsafaei.com
 
 Education
-Institution: Sharif University of Technology, Tehran, Iran
-Degree: Bachelor of Science in Computer Science
-GPA: 18.45/20 overall; 19.16/20 for the final three years
-Duration: October 2020 - Present
+---------
+Sharif University of Technology, Tehran, Iran
+  B.Sc. in Computer Science (2020 - 2025)
+  GPA: 17.9/20
+
 Research Interests
-AmirSalar is focused on a variety of cutting-edge topics within computer science, including:
+------------------
+• Software Engineering & Distributed Systems
+• Network and Application Security
+• Databases & Operating Systems
 
-Software Engineering: Developing robust and scalable software systems.
-Operating Systems: Understanding the intricacies of system-level programming.
-Network and Application Security: Focusing on safeguarding applications and networks against vulnerabilities.
-Databases: Exploring efficient data storage and retrieval methods.
-Distributed Systems: Investigating systems that operate across multiple computers.
-Professional Experience
-Divar, Iran
+Work Experience
+---------------
+[Divar] Technical Team Lead, Account Team (Junior -> Senior -> Lead | April 2023 - Present)
+Iran's largest classifieds & tech platform
 
-Position: Mid-to-Senior Software Engineer
-Duration: April 2023 - Present
-Responsibilities:
-Developed and maintained the Open-Platform, enhancing API interfaces for third-party integration.
-Implemented security measures and optimized performance, significantly reducing latency and enhancing efficiency through the Open Policy Agent (OPA).
-Conducted research on OPA’s performance bugs, contributing to its improvement within the Envoy plugin project.
-Designed a rate-limiting system, ensuring the API could handle high traffic without compromising service quality.
-Created a custom OAuth server, aligning with RFC standards to enhance authentication security.
-CafeBazaar, Iran
+• Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS)
+  notification, and PII services (100M+ user accounts; 50M+ daily requests at
+  <250ms p99.9), upholding SRE reliability standards.
+• Identified risks in Divar's legacy custom authentication stack, took
+  ownership of the rewrite, and delivered a zero-downtime migration to an
+  open-source identity platform—developed and integrated an Envoy plugin for
+  dual-auth coexistence and emergency rollback while keeping feature parity
+  across phased mobile client wind-down.
+• Hardened web session security by moving access/refresh tokens to HttpOnly
+  cookies and migrating all client tokens to client-based refresh, mitigating
+  account takeover via XSS.
+• Designed Server-Driven UI (SDUI) authentication pages for flexible login
+  methods and flows; led SSR token refresh with splash-screen handling and
+  client-side implementation for the new authentication service.
+• Built an automated health-checking and failover system for SMS providers
+  driven by real-time login success rates.
+• Built and deployed a production Passkey (WebAuthn/FIDO2) authentication
+  experiment at Divar and diagnosed the root causes behind login conversion drops.
+• Owned Divar's PII services; hardened the service mesh architecture and
+  delivered secure, access-controlled interfaces to PII consumers in the mesh.
+• Designed a degraded authentication mode for database failures; investigated
+  and benchmarked CockroachDB for infrastructure evaluation.
+• Diagnosed multiple production database and inter-datacenter issues; found
+  missing TCP_NODELAY on the Android client (Square Wire) interacting with
+  grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618), driving
+  the fix for latency spikes and gRPC utilization.
+• System owner on Open-Platform: contributed to API design and implementation
+  across Open-Platform and related services, and owned its developer experience
+  and documentation (Kenar Docs).
+• Improved API gateway latency using Open Policy Agent (OPA): reduced p99.9
+  latency from 200ms to <5ms via policy code generation and contributed to the
+  OPA Envoy plugin.
+• Designed & implemented a distributed gRPC rate-limiting system and an
+  RFC-compliant OAuth server.
 
-Position: Software Engineer
-Duration: July 2022 – April 2023
-Achievements:
-Developed an innovative e-commerce platform using Django-Tenants, optimizing both performance and operational costs through effective resource management.
-Awards and Honors
-National University Entrance Exam: Ranked 466 out of 155,000 (2020), showcasing exceptional academic aptitude.
-Iran National Olympiad in Informatics: Awarded a silver medal (2019), reflecting high proficiency in computer science principles.
-Volunteering Experience
-Teaching Assistant (Fall 2021 - Present): Involved in various programming and computer science courses, contributing to curriculum development and student mentorship.
-Exam Grading: Participated in evaluating solutions for the Iran National Olympiad in Informatics (2021).
-IOI Tutoring (August 2020 – July 2022): Provided instruction in algorithms and graph theory, specifically aimed at preparing students for the International Olympiad in Informatics.
-Personal Projects
-AmirSalar has engaged in several noteworthy projects:
+[CafeBazaar] Software Engineer (July 2022 – April 2023)
 
-SQLC PGX Monitoring Tool: Developed to debug database queries effectively.
-Raspberry AI Assistant: Created an AI-driven assistant capable of voice recognition and facial recognition integrated with a Neo4j database.
-3D Laptop Terminal Website: Designed an interactive website featuring a 3D model of his laptop alongside terminal emulation capabilities.
+• Built a multi-tenant e-commerce platform using Django-Tenants.
+• Integrated Auto-TLS certificates via Caddy and optimized PostgreSQL schema
+  creation.
+
+Awards & Honors
+---------------
+• Divar Bug Bounty Champion (https://divar.ir/page/bug-bounty): Achieved
+  Champion rank despite employee reports counting at 20–30% weight; found
+  multiple RCEs, network policy holes, and IDORs.
+• National University Entrance Exam: Rank 466 / 155,000 (2020)
+• Iran National Olympiad in Informatics: Silver Medal (2019)
+
+Teaching & Volunteering
+-----------------------
+• Teaching Assistant at Sharif University (Fall 2021 - 2024): Basic & Advanced
+  Programming, Principles of Computer Systems, Probability Theory, Operating Systems
+• IOI Exam Grader (2021) & IOI Tutor (Aug 2020 – Jul 2022)
+
+Projects & Research
+-------------------
+• Lock-Free Concurrency Research (UBC, Remote): Researched and implemented
+  lock-free synchronization primitives and concurrent data structures &
+  algorithms in C++.
+• SQLC PGX Monitoring (90+ stars): Go pgx/sqlc observability library with
+  OpenTelemetry metrics/traces, connection-pool monitoring, and slog integration
+• Raspberry AI Assistant: Silero VAD, facial recognition, Neo4j, Gemini & Whisper
+• 3D Terminal Portfolio & SSH TUI: Three.js interactive laptop + Bubble Tea SSH server
+
 Competitions
-AmirSalar has participated in various competitions, achieving notable rankings:
+------------
+• LLM Hackathon 2024 — 1st Place (Falcon quantization, 7GB RAM without GPU)
+• AI Cup 2023 — 2nd Place (multi-agent game AI)
+• Torob Data Challenge 2023 — 1st Place (Learning to Rank, NDCG 0.83)
+• Optimizer 2022 — 1st Place (Multi-Manifold Clustering / DBSCAN extension)
 
-LLM Hackathon (February 2024): Secured first place by optimizing a Falcon model for low-end environments through quantization.
-AI Cup 2023: Achieved second place in a multi-agent game development competition, showcasing teamwork and innovative algorithm application.
-Torob Data Challenge (March - April 2023): Took first place by leading a team in enhancing product relevancy algorithms.
-Optimizer2022: Participated in a competition focused on clustering techniques, finishing in first place.
 Technical Skills
-AmirSalar is proficient in various programming languages and tools, including:
-
-Programming Languages: Golang, Python, C++, Java, JavaScript, Rust.
-Frameworks and Technologies: GRPC, Protobuf, Kubernetes, AWS S3, Django, Redis, RabbitMQ, Spark, ONNX, TensorFlow, and PyTorch.
-Hobbies and Interests
-AmirSalar exhibits a deep passion for technology through personal projects and hobbies:
-
-Enjoys customizing Linux systems and enhancing software environments.
-Actively works on personalizing his desktop setup using various development tools and configurations.
-Engages with Neovim, demonstrating a commitment to improving productivity through tailored software solutions.
+----------------
+Languages:  Go, Rust, Python, TypeScript, JavaScript, Java, C++, SQL
+Systems:    gRPC, Protobuf, Service Mesh, OAuth 2.0 / OIDC, WebAuthn / Passkeys,
+            OPA / Envoy, OpenTelemetry, Kubernetes, Docker, PostgreSQL, Redis,
+            RabbitMQ, Linux / NixOS
 `;
 
 export default cv;

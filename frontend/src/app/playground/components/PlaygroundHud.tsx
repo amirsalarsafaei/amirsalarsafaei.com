@@ -89,11 +89,18 @@ const STATION_META: Record<string, StationMeta> = {
       "Docker Compose stack powering this site: Rust Tonic gRPC, PostgreSQL 16, Next.js & Go SSH TUI.",
     action: { label: "$ stack", kind: "stack" },
   },
+  arcade: {
+    tag: "08 · ARCADE",
+    title: "Snake Cabinet",
+    detail:
+      "Kenney CC0 upright cabinet with live attract-mode CRT. Click the machine or press below to play.",
+    action: { label: "Play ./snake", kind: "snake" },
+  },
   retro: {
-    tag: "08 · RETRO",
+    tag: "09 · RETRO",
     title: "90s Workstation",
     detail:
-      "Beige CRT nostalgia. Boot up the built-in arcade mini-game straight from here.",
+      "Beige CRT nostalgia sitting beside the arcade cabinet.",
     action: { label: "Play ./snake", kind: "snake" },
   },
   custom: {

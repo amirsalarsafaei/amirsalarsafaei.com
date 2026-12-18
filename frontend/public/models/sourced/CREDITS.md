@@ -13,3 +13,4 @@ WebP at 1024px (no geometry compression, so no decoder is needed at runtime).
 | -------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- | -------------------- |
 | Network Server Rack  | [ngdkh](https://sketchfab.com/ngdkh)                   | https://sketchfab.com/3d-models/3b15fb8779274844b54e63a40194d450 | About Me, Playground |
 | 90s Desktop PC - PSX | [visualdiscette](https://sketchfab.com/visualdiscette) | https://sketchfab.com/3d-models/9638c26c48c44c52897d654cc12afb7e | Playground           |
+| Mini Arcade Machine  | [Kenney](https://kenney.nl/assets/mini-arcade) (CC0)   | https://github.com/shorepine/kenney/tree/main/3d/mini-arcade     | Playground (Snake)   |

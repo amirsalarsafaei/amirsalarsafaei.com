@@ -334,7 +334,7 @@ const TRACE_PATHS: {
 }[] = [
   {
     points: [
-      [4, 0.12, -14.7],
+      [4, 0.12, -14.4],
       [4, 0.12, -28],
       [40, 0.12, -28],
       [40, 0.12, -50],
@@ -345,7 +345,7 @@ const TRACE_PATHS: {
   },
   {
     points: [
-      [8, 0.12, -14.7],
+      [8, 0.12, -14.4],
       [8, 0.12, -25.5],
       [49, 0.12, -25.5],
       [49, 0.12, -49],
@@ -356,7 +356,7 @@ const TRACE_PATHS: {
   },
   {
     points: [
-      [-6, 0.12, -14.7],
+      [-6, 0.12, -14.4],
       [-6, 0.12, -24],
       [-31, 0.12, -24],
       [-31, 0.12, -31],
@@ -366,13 +366,26 @@ const TRACE_PATHS: {
     offset: 0.25,
   },
   {
+    // Tuck start cleanly beneath the laptop's right chassis edge (x = 7.775)
+    // so the link emerges directly out of the side ports into MeshConsole.
     points: [
-      [10, 0.12, -1.2],
+      [6.2, 0.12, -1.2],
       [15.4, 0.12, -1.2],
     ],
     channel: "bright",
     speed: 0.48,
     offset: 0.1,
+  },
+  {
+    // Link the left side of the workspace mat to the Snake arcade cabinet.
+    points: [
+      [-15.6, 0.12, -11.5],
+      [-20.5, 0.12, -11.5],
+      [-20.5, 0.12, -14.5],
+    ],
+    channel: "secondary",
+    speed: 0.34,
+    offset: 0.6,
   },
 ];
 

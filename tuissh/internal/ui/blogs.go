@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -16,6 +15,7 @@ type blogItem struct {
 	content     string
 	tags        []string
 	publishedAt string
+	readMins    int
 }
 
 type blogsLoadedMsg struct {
@@ -23,12 +23,12 @@ type blogsLoadedMsg struct {
 	err   error
 }
 
-// loadBlogs calls Blogs.ListPublishedBlogs — the same RPC the website's blog
-// index page uses.
+// loadBlogs calls Blogs.ListPublishedBlogs using the session context so an SSH
+// disconnect cancels the in-flight RPC.
 func (m Model) loadBlogs() tea.Cmd {
-	client := m.client
+	client, ctx := m.client, m.ctx
 	return func() tea.Msg {
-		blogs, err := client.ListPublishedBlogs(context.Background(), 20)
+		blogs, err := client.ListPublishedBlogs(ctx, 30)
 		if err != nil {
 			return blogsLoadedMsg{err: err}
 		}
@@ -49,17 +49,77 @@ func toBlogItem(b *blogspb.Blog) blogItem {
 	if ts := b.GetPublishedAt(); ts != nil {
 		published = ts.AsTime().Format("Jan 2, 2006")
 	}
+	words := len(strings.Fields(b.GetContent()))
+	mins := max(1, (words+219)/220)
 	return blogItem{
 		id:          b.GetId(),
 		title:       b.GetTitle(),
 		content:     b.GetContent(),
 		tags:        tags,
 		publishedAt: published,
+		readMins:    mins,
 	}
 }
 
+func (m Model) filteredBlogs() []blogItem {
+	q := strings.ToLower(strings.TrimSpace(m.blogFilter))
+	if q == "" {
+		return m.blogs
+	}
+	out := make([]blogItem, 0, len(m.blogs))
+	for _, b := range m.blogs {
+		if strings.Contains(strings.ToLower(b.title), q) {
+			out = append(out, b)
+			continue
+		}
+		for _, t := range b.tags {
+			if strings.Contains(strings.ToLower(t), q) {
+				out = append(out, b)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (m Model) updateBlogSearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.blogSearching = false
+		m.blogFilter = ""
+		m.blogIdx = 0
+	case "enter":
+		m.blogSearching = false
+	case "backspace", "ctrl+h":
+		if r := []rune(m.blogFilter); len(r) > 0 {
+			m.blogFilter = string(r[:len(r)-1])
+			m.blogIdx = 0
+		}
+	default:
+		if text := msg.Text; text != "" {
+			m.blogFilter += text
+			m.blogIdx = 0
+		}
+	}
+	return m, nil
+}
+
 func (m Model) updateBlogList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if len(m.blogs) == 0 {
+	switch msg.String() {
+	case "/":
+		m.blogSearching = true
+		return m, nil
+	case "r":
+		if m.client != nil {
+			m.blogsLoaded = false
+			m.blogsErr = nil
+			return m, m.loadBlogs()
+		}
+		return m, nil
+	}
+
+	items := m.filteredBlogs()
+	if len(items) == 0 {
 		return m, nil
 	}
 	switch msg.String() {
@@ -68,12 +128,17 @@ func (m Model) updateBlogList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.blogIdx--
 		}
 	case "down", "j":
-		if m.blogIdx < len(m.blogs)-1 {
+		if m.blogIdx < len(items)-1 {
 			m.blogIdx++
 		}
+	case "g", "home":
+		m.blogIdx = 0
+	case "G", "end":
+		m.blogIdx = len(items) - 1
 	case "enter", "right", "l":
+		idx := min(m.blogIdx, len(items)-1)
 		m.view = viewBlogRead
-		m.showMarkdown(m.blogMarkdown(m.blogs[m.blogIdx]))
+		m.showMarkdown(m.blogMarkdown(items[idx]))
 	}
 	return m, nil
 }
@@ -84,6 +149,9 @@ func (m Model) blogMarkdown(b blogItem) string {
 	meta := []string{}
 	if b.publishedAt != "" {
 		meta = append(meta, b.publishedAt)
+	}
+	if b.readMins > 0 {
+		meta = append(meta, fmt.Sprintf("%d min read", b.readMins))
 	}
 	if len(b.tags) > 0 {
 		meta = append(meta, strings.Join(b.tags, ", "))
@@ -101,17 +169,49 @@ func (m Model) blogListView() string {
 		return m.styles.Spinner.Render(m.spinner.View()) + " fetching posts…"
 	}
 	if m.blogsErr != nil {
-		return m.styles.Err.Render("Failed to load blogs: " + m.blogsErr.Error())
-	}
-	if len(m.blogs) == 0 {
-		return m.styles.Subtitle.Render("No published posts yet — check back soon.")
+		return lipgloss.JoinVertical(lipgloss.Left,
+			m.styles.Err.Render("Failed to load blogs: "+m.blogsErr.Error()),
+			"",
+			m.styles.Dim.Render("Press 'r' to retry or 'esc' to return."),
+		)
 	}
 
+	var sections []string
+	if m.blogSearching || m.blogFilter != "" {
+		cursor := ""
+		if m.blogSearching {
+			cursor = m.styles.Accent.Render("█")
+		}
+		box := m.styles.SearchBox.Render(m.styles.Accent.Render("/ ") + m.blogFilter + cursor)
+		sections = append(sections, box, "")
+	}
+
+	items := m.filteredBlogs()
+	if len(items) == 0 {
+		if m.blogFilter != "" {
+			sections = append(sections, m.styles.Subtitle.Render(fmt.Sprintf("No posts match %q — press esc to clear.", m.blogFilter)))
+		} else {
+			sections = append(sections, m.styles.Subtitle.Render("No published posts yet — check back soon."))
+		}
+		return lipgloss.JoinVertical(lipgloss.Left, sections...)
+	}
+
+	// Keep the list inside the available terminal height (~3 lines per entry).
+	availRows := max(m.contentHeight()-len(sections)*2, 4)
+	perPage := max(1, availRows/3)
+	idx := min(m.blogIdx, len(items)-1)
+	start := 0
+	if idx >= perPage {
+		start = idx - perPage + 1
+	}
+	end := min(len(items), start+perPage)
+
 	var rows []string
-	for i, b := range m.blogs {
+	for i := start; i < end; i++ {
+		b := items[i]
 		bullet := "  "
 		title := b.title
-		if i == m.blogIdx {
+		if i == idx {
 			bullet = m.styles.BlogItemSelected.Render("▸ ")
 			title = m.styles.BlogItemSelected.Render(title)
 		} else {
@@ -122,14 +222,18 @@ func (m Model) blogListView() string {
 		if b.publishedAt != "" {
 			meta = append(meta, b.publishedAt)
 		}
+		if b.readMins > 0 {
+			meta = append(meta, fmt.Sprintf("%d min", b.readMins))
+		}
 		for _, t := range b.tags {
 			meta = append(meta, m.styles.Tag.Render(t))
 		}
 		metaLine := ""
 		if len(meta) > 0 {
-			metaLine = "\n    " + m.styles.BlogMeta.Render(strings.Join(meta, " "))
+			metaLine = "\n    " + m.styles.BlogMeta.Render(strings.Join(meta, " · "))
 		}
-		rows = append(rows, fmt.Sprintf("%s%s%s", bullet, title, metaLine))
+		rows = append(rows, fmt.Sprintf("%s%s%s\n", bullet, title, metaLine))
 	}
-	return lipgloss.JoinVertical(lipgloss.Left, rows...)
+	sections = append(sections, lipgloss.JoinVertical(lipgloss.Left, rows...))
+	return lipgloss.JoinVertical(lipgloss.Left, sections...)
 }

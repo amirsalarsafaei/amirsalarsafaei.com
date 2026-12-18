@@ -3370,6 +3370,7 @@ const CAM_ALIASES: Record<string, PlaygroundViewId> = {
   homelab: "homelab",
   rack: "homelab",
   server: "homelab",
+  arcade: "arcade",
   retro: "retro",
   pc: "retro",
 };
@@ -3386,6 +3387,7 @@ function runCam(ctx: ExecContext): ExecResult {
         `  ${paint(ctx, C.cyan, "mesh")}      Tier-0 Service Mesh hologram console\n` +
         `  ${paint(ctx, C.cyan, "tux")}       Linux Tux mascot\n` +
         `  ${paint(ctx, C.cyan, "homelab")}   self-hosted server racks\n` +
+        `  ${paint(ctx, C.cyan, "arcade")}    Snake upright arcade cabinet\n` +
         `  ${paint(ctx, C.cyan, "retro")}     90s workstation desk\n`,
     );
   }
@@ -3499,7 +3501,7 @@ function runStack(ctx: ExecContext): ExecResult {
       `     ${d("│")}      • blogs, tags, profile, and image uploads\n` +
       `     ${d("├──▶")} ${c("PostgreSQL 16")} (sqlx migrations + offline cache)\n` +
       `     ${d("└──▶")} ${g("Go Bubble Tea SSH TUI")} (${b("ssh ssh.amirsalarsafaei.com")})\n` +
-      `            • served over SSH (:22) and WebSocket (/terminal)\n` +
+      `            • served live over SSH (:22)\n` +
       `${d("──────────────────────────────────────────────────────────────")}\n`,
   );
 }

@@ -21,6 +21,7 @@ export type PlaygroundViewId =
   | "mesh"
   | "tux"
   | "homelab"
+  | "arcade"
   | "retro";
 
 export type StudioThemeId = "emerald" | "amber" | "cyber" | "cobalt";

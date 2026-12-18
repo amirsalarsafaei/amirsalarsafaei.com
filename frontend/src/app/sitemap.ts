@@ -22,7 +22,6 @@ const STATIC_ROUTES: Array<{
   { path: "/aboutme", changeFrequency: "monthly", priority: 0.7 },
   { path: "/resume", changeFrequency: "monthly", priority: 0.7 },
   { path: "/playground", changeFrequency: "monthly", priority: 0.5 },
-  { path: "/terminal", changeFrequency: "monthly", priority: 0.4 },
 ];
 
 async function publishedBlogRoutes(

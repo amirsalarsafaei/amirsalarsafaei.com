@@ -58,13 +58,23 @@ export default function Screen({
     wasPowered.current = powered;
   }, [powered]);
 
+  // Keep DOM visibility synced whenever powered state changes or the portal
+  // mounts so HMR / power toggles can never leave the screen stuck hidden.
+  useEffect(() => {
+    const el = blockRef.current;
+    if (!el) return;
+    visibleRef.current = true;
+    el.style.visibility = "visible";
+    el.style.pointerEvents = powered ? "auto" : "none";
+  }, [powered]);
+
   // Front-face visibility check replaces drei's raycast `occlude`, which
   // flickers at grazing angles when rays clip the laptop lid bezel.
   useFrame(({ camera }) => {
     const el = blockRef.current;
     if (!el) return;
     TO_CAMERA.copy(camera.position).sub(SCREEN_POS);
-    const frontFacing = TO_CAMERA.dot(SCREEN_NORMAL) > 0.4;
+    const frontFacing = TO_CAMERA.dot(SCREEN_NORMAL) >= 0;
     if (frontFacing !== visibleRef.current) {
       visibleRef.current = frontFacing;
       el.style.visibility = frontFacing ? "visible" : "hidden";
@@ -100,7 +110,7 @@ export default function Screen({
       rotation={[SCREEN_ROT_X, 0, 0]}
       position={[SCREEN_POS.x, SCREEN_POS.y, SCREEN_POS.z]}
       transform
-      zIndexRange={[10, 0]}
+      zIndexRange={[20, 1]}
       pointerEvents={powered ? "auto" : "none"}
     >
       <div

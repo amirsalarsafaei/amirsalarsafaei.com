@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"image"
 	"strings"
 
@@ -123,9 +122,9 @@ var fallbackProfile = profileInfo{
 // uses, so the bio/skills/resume/links have a single source of truth in the
 // backend.
 func (m Model) loadProfile() tea.Cmd {
-	client := m.client
+	client, ctx := m.client, m.ctx
 	return func() tea.Msg {
-		resp, err := client.GetProfile(context.Background())
+		resp, err := client.GetProfile(ctx)
 		if err != nil {
 			return profileLoadedMsg{profile: fallbackProfile, err: err}
 		}
@@ -189,12 +188,12 @@ type profileImageMsg struct {
 
 // loadProfileImage downloads the profile photo named by profile.image_url.
 func (m Model) loadProfileImage() tea.Cmd {
-	url := m.profile.imageURL
+	url, ctx := m.profile.imageURL, m.ctx
 	if url == "" {
 		return nil
 	}
 	return func() tea.Msg {
-		img, err := termimg.Fetch(context.Background(), url)
+		img, err := termimg.Fetch(ctx, url)
 		return profileImageMsg{url: url, img: img, err: err}
 	}
 }

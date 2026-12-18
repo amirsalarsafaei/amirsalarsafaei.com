@@ -1,21 +1,25 @@
 package ui
 
 import (
+	"fmt"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/amirsalarsafaei/amirsalarsafaei.com/tuissh/internal/shader"
 )
 
 type menuEntry struct {
+	key   string
 	title string
 	desc  string
 	view  view
 }
 
 var menuEntries = []menuEntry{
-	{"About Me", "Who I am and what I build", viewAbout},
-	{"Blog", "Latest writing, fresh from the backend", viewBlogList},
-	{"Links", "Where to find me", viewLinks},
+	{"2", "About & CV", "Bio, skills, and full engineering resume", viewAbout},
+	{"3", "Blog", "Technical writing (live from gRPC backend)", viewBlogList},
+	{"4", "Stack & Mesh", "Interactive Tier-0 Service Mesh failover sim", viewStack},
+	{"5", "Links", "GitHub, LinkedIn, email, and socials", viewLinks},
 }
 
 func (m Model) updateMenu(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -23,11 +27,11 @@ func (m Model) updateMenu(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "up", "k":
 		if m.menuIdx > 0 {
 			m.menuIdx--
+		} else {
+			m.menuIdx = len(menuEntries) - 1
 		}
 	case "down", "j":
-		if m.menuIdx < len(menuEntries)-1 {
-			m.menuIdx++
-		}
+		m.menuIdx = (m.menuIdx + 1) % len(menuEntries)
 	case "enter", "right", "l":
 		return m.enterMenu(menuEntries[m.menuIdx].view)
 	}
@@ -46,32 +50,35 @@ func (m Model) enterMenu(v view) (tea.Model, tea.Cmd) {
 			m.showMarkdown(linksMarkdown(m.profile))
 		}
 	case viewBlogList:
-		if !m.blogsLoaded {
+		if !m.blogsLoaded && m.client != nil {
 			return m, m.loadBlogs()
 		}
+	case viewStack:
+		return m, m.maybeStartAnim()
 	}
 	return m, nil
 }
 
-// shaderBanner renders the animated plasma strip with the site name beneath
-// it. Falls back to a static subtitle when the terminal lacks colour or the
-// shader is toggled off.
+// shaderBanner renders the animated strip above the tagline. On short
+// terminals (< 22 rows) or monochrome clients it stays compact so the menu
+// never gets pushed off screen.
 func (m Model) shaderBanner() string {
 	tagline := m.styles.Subtitle.Render(
 		"Technical Team Lead · Distributed Systems & Security")
 
-	if !m.shaderOn || !m.colorful {
+	w := min(m.contentWidth(), 100)
+	if !m.shaderOn || !m.colorful || m.height < 22 {
 		return lipgloss.JoinVertical(lipgloss.Center,
-			m.styles.BannerName.Render("a m i r s a l a r"),
+			m.styles.BannerName.Render("a m i r s a l a r  s a f a e i"),
 			tagline,
 		)
 	}
 
-	w := m.contentWidth()
-	t := float64(m.frame) * 0.12
-	strip := shader.Render(w, 3, t, shader.Plasma)
+	preset := shader.Presets[m.shaderIdx%len(shader.Presets)]
+	t := float64(m.frame) * 0.11
+	strip := shader.Render(w, 3, t, preset.Frag)
 	name := lipgloss.Place(w, 1, lipgloss.Center, lipgloss.Center,
-		m.styles.BannerName.Render("~/amirsalar  ·  terminal"))
+		m.styles.BannerName.Render("~/amirsalar  ·  ssh.amirsalarsafaei.com"))
 
 	return lipgloss.JoinVertical(lipgloss.Center,
 		strip,
@@ -85,31 +92,38 @@ func (m Model) menuView() string {
 
 	var rows []string
 	for i, e := range menuEntries {
+		badge := m.styles.MenuKey.Render(fmt.Sprintf("[%s] ", e.key))
 		if i == m.menuIdx {
-			line := m.styles.MenuItemSelected.Render() + m.styles.BlogItemSelected.Render(e.title)
+			line := m.styles.MenuItemSelected.Render() + badge + m.styles.BlogItemSelected.Render(e.title)
 			desc := m.styles.MenuDescSelected.Render(e.desc)
 			rows = append(rows, line, desc)
 		} else {
-			rows = append(rows, m.styles.MenuItem.Render(e.title), m.styles.MenuDesc.Render(e.desc))
+			line := m.styles.MenuItem.Render(badge + e.title)
+			desc := m.styles.MenuDesc.Render(e.desc)
+			rows = append(rows, line, desc)
 		}
 	}
-	menu := lipgloss.JoinVertical(lipgloss.Left, rows...)
+	menuCard := m.styles.CardAccent.Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
+	spotifyCard := m.nowPlayingCard()
 
-	// The now-playing card lives front-and-centre on the main menu rather than
-	// behind a menu entry.
-	card := m.nowPlayingCard()
+	var mainBlock string
+	if m.contentWidth() >= 88 && spotifyCard != "" {
+		mainBlock = lipgloss.JoinHorizontal(lipgloss.Center, menuCard, "   ", spotifyCard)
+	} else if spotifyCard != "" {
+		mainBlock = lipgloss.JoinVertical(lipgloss.Center, menuCard, "", spotifyCard)
+	} else {
+		mainBlock = menuCard
+	}
 
-	sections := []string{card, "", menu}
-	if m.cowOn {
+	sections := []string{banner, "", mainBlock}
+	if m.cowOn && m.height >= 26 {
 		cow := m.styles.Subtitle.Render(cowsay(cowFortunes[m.cowIdx%len(cowFortunes)]))
 		sections = append(sections, "", cow)
 	}
-	body := lipgloss.JoinVertical(lipgloss.Center, sections...)
 
-	// Centre the whole thing across the full content area.
 	return lipgloss.Place(
 		m.contentWidth(), m.contentHeight(),
 		lipgloss.Center, lipgloss.Center,
-		lipgloss.JoinVertical(lipgloss.Center, banner, "", body),
+		lipgloss.JoinVertical(lipgloss.Center, sections...),
 	)
 }

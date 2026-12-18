@@ -32,8 +32,7 @@ const QUICK_NOTES = `# amirsalar@laptop — quick guide
 ## Live SSH Terminal
   ssh ssh.amirsalarsafaei.com
 
-  The real site runs as an interactive Bubble Tea TUI over SSH
-  (also accessible in-browser on the /terminal page).
+  The real site runs as an interactive Bubble Tea TUI over SSH.
 `;
 
 function pad(value: number): string {

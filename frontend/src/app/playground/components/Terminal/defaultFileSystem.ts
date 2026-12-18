@@ -186,7 +186,9 @@ and now-playing views rendered as a TUI.
   go build ./cmd/tuissh
   ./tuissh --addr :2222
 
-The browser at /terminal speaks the same byte stream over a websocket.
+Connect directly from any terminal with:
+
+  ssh ssh.amirsalarsafaei.com
 `;
 
 const MOTD = `  _   _   _   _   _

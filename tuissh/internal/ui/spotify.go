@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"image"
 	"time"
 
@@ -95,12 +94,12 @@ func (m Model) maybeLoadAlbumArt() tea.Cmd {
 	if !m.imagesOn || m.song == nil || m.song.albumArt == "" {
 		return nil
 	}
-	url := m.song.albumArt
+	url, ctx := m.song.albumArt, m.ctx
 	if m.albumArt != nil && m.albumArt.url == url {
 		return nil
 	}
 	return func() tea.Msg {
-		img, err := termimg.Fetch(context.Background(), url)
+		img, err := termimg.Fetch(ctx, url)
 		return albumArtMsg{url: url, img: img, err: err}
 	}
 }
@@ -125,13 +124,23 @@ func (m *Model) renderAlbumArt() {
 // nowPlayingCard renders the Spotify "now playing" card shown centred on the
 // main menu, with album art beside the track when available.
 func (m Model) nowPlayingCard() string {
+	if m.client == nil {
+		return ""
+	}
 	if !m.songLoaded {
 		return m.styles.NowPlaying.Render(
-			m.styles.Spinner.Render(m.spinner.View()) + " checking Spotify…")
+			m.styles.Spinner.Render(m.spinner.View()) + " linking Spotify…")
 	}
 	if m.songErr != nil {
+		// Keep offline state subtle instead of flooding the home screen with a
+		// raw gRPC error string; the stream retries automatically in the background.
 		return m.styles.NowPlaying.Render(
-			m.styles.Err.Render("Couldn't reach Spotify: " + m.songErr.Error()))
+			lipgloss.JoinVertical(lipgloss.Left,
+				m.styles.Pill.Render("SPOTIFY"),
+				"",
+				m.styles.Dim.Render("Offline · reconnecting…"),
+			),
+		)
 	}
 	if m.song == nil || m.song.track == "" {
 		return m.styles.NowPlaying.Render(m.styles.Subtitle.Render("Nothing playing right now."))

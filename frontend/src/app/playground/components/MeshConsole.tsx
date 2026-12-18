@@ -574,7 +574,7 @@ export default function MeshConsole({
               font={FONT_MONO}
               fontSize={0.21}
               color="#d6deeb"
-              position={[0, node.radius + 0.24, 0]}
+              position={[0, node.radius + 0.36, 0]}
               anchorX="center"
               anchorY="bottom"
             >

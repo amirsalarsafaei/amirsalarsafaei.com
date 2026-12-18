@@ -45,7 +45,7 @@ function welcome(): string {
     `  ${bold}${green}chaos${reset}         inject failover into the 3D Service Mesh\n` +
     `  ${bold}${green}theme cyber${reset}   recolor room + RGB keys  ${dim}·${reset}  ${bold}${green}cam mesh${reset}  ${dim}·${reset}  ${bold}${green}snake${reset}\n\n` +
     `  ${dim}Tab completes · ↑/↓ history · Esc unfocuses · ⌘K palette${reset}\n` +
-    `  ${dim}Live SSH TUI:${reset} ${bold}ssh ssh.amirsalarsafaei.com${reset} ${dim}(or /terminal)${reset}\n`
+    `  ${dim}Live SSH TUI:${reset} ${bold}ssh ssh.amirsalarsafaei.com${reset}\n`
   );
 }
 

@@ -248,11 +248,15 @@ export default function CommandPalette() {
       {
         id: "act-snake",
         group: "Actions",
-        label: "Launch ./snake Arcade Mini-Game",
+        label: "Play ./snake on Arcade Cabinet",
         hint: "$ snake",
-        keywords: "game play retro arcade",
+        keywords: "game play retro arcade cabinet",
         icon: <FaGamepad />,
-        run: () => runOnPlayground(() => emitOpenGame("snake")),
+        run: () =>
+          runOnPlayground(() => {
+            emitCameraView("arcade");
+            setTimeout(() => emitOpenGame("snake"), 400);
+          }),
       },
       {
         id: "act-stack",

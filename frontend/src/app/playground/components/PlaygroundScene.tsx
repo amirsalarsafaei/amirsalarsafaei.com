@@ -20,6 +20,7 @@ import Loading from "./Loading";
 import "./PlaygroundScene.scss";
 import Screen from "./Screen";
 import MeshConsole from "./MeshConsole";
+import ArcadeCabinet from "./ArcadeCabinet";
 import RoomStructure from "./RoomStructure";
 import RoomProps from "./RoomProps";
 import StudioEnvironment from "./StudioEnvironment";
@@ -114,6 +115,11 @@ function getPresetPose(
       return {
         position: [36.5, 9.2, -30.0],
         target: [44.5, 6.5, -51.5],
+      };
+    case "arcade":
+      return {
+        position: [-13.4, 6.4, -3.6],
+        target: [-20.5, 5.4, -14.5],
       };
     case "retro":
       return {
@@ -438,7 +444,8 @@ const HOTKEY_VIEWS: Record<string, PlaygroundViewId> = {
   "5": "mesh",
   "6": "tux",
   "7": "homelab",
-  "8": "retro",
+  "8": "arcade",
+  "9": "retro",
   "0": "default",
 };
 
@@ -717,10 +724,11 @@ function PlaygroundContent() {
           <AnimatedGopherModel
             scale={3}
             rotation={[0, 0.5, 0]}
-            position={[-12, 6.0, -10]}
+            position={[-13.8, 5.9, -9.8]}
           />
           <Tux scale={0.12} position={[12, 0, -10]} rotation={[0, -0.5, 0]} />
           <MeshConsole theme={theme} />
+          <ArcadeCabinet theme={theme} />
           <FerrisCrab
             scale={11}
             position={[-11, 0, 0]}

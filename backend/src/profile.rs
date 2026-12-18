@@ -145,9 +145,9 @@ impl Profile for ProfileServicer {
                          • Designed Server-Driven UI (SDUI) authentication pages for flexible login methods and flows; led SSR token refresh architecture with splash-screen handling and client-side implementation for the new authentication service\n\
                          • Designed and implemented an automated health-checking and failover system for SMS providers driven by real-time login success rates\n\
                          • Built and deployed a production Passkey (WebAuthn/FIDO2) authentication experiment at Divar and diagnosed the root causes behind user login conversion drops\n\
-                         • Owned Divar's PII services; hardened the service mesh architecture and delivered secure, access-controlled service interfaces to PII consumers across the mesh\n\
+                         • Owned Divar's PII services and designed in-mesh user-identity authentication across all services in Divar's service mesh, enforcing authenticated access boundaries at the mesh layer\n\
                          • Designed a degraded authentication mode to handle database failures; investigated and benchmarked CockroachDB for infrastructure evaluation\n\
-                         • Diagnosed multiple production database and inter-datacenter issues; found missing TCP_NODELAY on the Android client (Square Wire) interacting with grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618), driving the fix for latency spikes and gRPC utilization\n\
+                         • Root-caused production latency spikes: diagnosed database storage bottlenecks, correlated response-time and DB latency peaks with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing TCP_NODELAY on Android (Square Wire) interacting with grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618)\n\
                          • System owner on Open-Platform: contributed to API design and implementation across Open-Platform and related services, and owned its developer experience and documentation (Kenar Docs)\n\
                          • Improved API gateway latency using Open Policy Agent (OPA)\n  \
                            - Reduced latency from 200ms to <5ms at the 99.9th percentile\n  \

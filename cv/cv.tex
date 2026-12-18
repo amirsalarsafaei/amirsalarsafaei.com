@@ -1,10 +1,10 @@
+\RequirePackage{fix-cm}
 \documentclass[10pt,letterpaper]{article}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{charter}
-\usepackage[scaled=0.92]{helvet}
-\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage[protrusion=true,expansion=true,tracking=true]{microtype}
 \usepackage[top=0.42in,bottom=0.40in,left=0.52in,right=0.52in]{geometry}
 \usepackage{xcolor}
 \usepackage{hyperref}
@@ -17,18 +17,19 @@
 \setlength{\parskip}{0pt}
 \raggedright
 
-% Palette: deep ink + restrained slate-teal accent (prints cleanly in B&W)
-\definecolor{ink}{HTML}{14181A}
-\definecolor{muted}{HTML}{4A5559}
-\definecolor{accent}{HTML}{0E5A58}
-\definecolor{rulecol}{HTML}{C6D3D2}
+% Pure monochrome / charcoal palette (classic FAANG Senior SWE style)
+\definecolor{ink}{HTML}{111111}
+\definecolor{muted}{HTML}{4A4A4A}
+\definecolor{linkcol}{HTML}{1A1A1A}
+\definecolor{rulecol}{HTML}{2A2A2A}
+\definecolor{sepcol}{HTML}{A0A0A0}
 
 \color{ink}
 
 \hypersetup{
   colorlinks=true,
-  urlcolor=accent,
-  linkcolor=accent,
+  urlcolor=linkcol,
+  linkcolor=linkcol,
   pdfauthor={AmirSalar Safaei Ghaderi},
   pdftitle={AmirSalar Safaei Ghaderi - Resume},
   pdfsubject={Software Engineering Resume},
@@ -37,9 +38,9 @@
 
 \newcommand{\cvsection}[1]{%
   \vspace{6.5pt}%
-  {\sffamily\bfseries\fontsize{9}{10.5}\selectfont\color{accent}\MakeUppercase{#1}}\par
+  {\fontsize{8.8}{10}\selectfont\color{ink}\textls[115]{\MakeUppercase{#1}}}\par
   \vspace{2pt}%
-  {\color{rulecol}\hrule height 0.65pt}%
+  {\color{rulecol}\hrule height 0.45pt}%
   \vspace{4pt}%
 }
 
@@ -51,7 +52,7 @@
 }
 
 \newenvironment{cvbullets}{%
-  \begin{list}{\color{accent}\tiny\raisebox{0.35ex}{$\bullet$}}{%
+  \begin{list}{\color{muted}\tiny\raisebox{0.35ex}{$\bullet$}}{%
     \setlength{\leftmargin}{1.05em}%
     \setlength{\labelwidth}{0.65em}%
     \setlength{\labelsep}{0.4em}%
@@ -65,25 +66,29 @@
   \vspace{1.5pt}%
 }
 
-\newcommand{\cvsep}{\hspace{0.55em}{\color{rulecol}|}\hspace{0.55em}}
+\newcommand{\cvsep}{\hspace{0.45em}{\color{sepcol}|}\hspace{0.45em}}
 
 \begin{document}
 
 % ============================================================================
 % HEADER
 % ============================================================================
-\begin{center}
-  {\sffamily\bfseries\fontsize{18.5}{20}\selectfont\color{ink} AmirSalar Safaei Ghaderi}\par
+\noindent
+\begin{minipage}[b]{0.53\textwidth}
+  \raggedright
+  {\fontsize{19.5}{21}\selectfont\color{ink} AmirSalar Safaei Ghaderi}\par
   \vspace{2.5pt}
-  {\sffamily\fontsize{9.2}{10.5}\selectfont\color{accent} Technical Team Lead \cvsep Identity, Security \& Distributed Systems}\par
-  \vspace{3pt}
-  {\small\color{muted}%
-    \href{mailto:amirs.s.g.o@gmail.com}{amirs.s.g.o@gmail.com}\cvsep%
-    \href{https://amirsalarsafaei.com}{amirsalarsafaei.com}\cvsep%
-    \href{https://github.com/amirsalarsafaei}{github.com/amirsalarsafaei}\cvsep%
-    \href{https://linkedin.com/in/amir-salar-safaei}{linkedin.com/in/amir-salar-safaei}%
-  }\par
-\end{center}
+  {\fontsize{9.2}{10.5}\selectfont\color{muted} Technical Team Lead $\cdot$ Identity, Security \& Distributed Systems}
+\end{minipage}%
+\hfill
+\begin{minipage}[b]{0.45\textwidth}
+  \raggedleft\fontsize{8.5}{10.5}\selectfont\color{muted}%
+  \href{mailto:amirs.s.g.o@gmail.com}{amirs.s.g.o@gmail.com}\cvsep\href{https://amirsalarsafaei.com}{amirsalarsafaei.com}\par
+  \vspace{1.5pt}
+  \href{https://github.com/amirsalarsafaei}{github.com/amirsalarsafaei}\cvsep\href{https://linkedin.com/in/amir-salar-safaei}{linkedin.com/in/amir-salar-safaei}
+\end{minipage}
+\par\vspace{5.5pt}
+{\color{rulecol}\hrule height 0.75pt}
 \vspace{1pt}
 
 % ============================================================================
@@ -94,15 +99,15 @@
 \cventry{Divar {\normalfont\small\color{muted}(Iran's largest classifieds platform)}}{Tehran, Iran}{Technical Team Lead, Account Team (Aug 2026 -- Present) $\cdot$ Junior $\rightarrow$ Senior Software Engineer}{April 2023 -- Present}
 \begin{cvbullets}
   \item Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS) notification, and PII services (\textbf{100M+ user accounts}; \textbf{50M+ daily requests} at \textbf{$<$250ms p99.9}), upholding SRE reliability standards across critical login paths.
-  \item Identified risks in Divar's legacy auth stack, owned the rewrite, and delivered a \textbf{zero-downtime} migration to an open-source identity platform---developed and integrated an Envoy plugin for dual-auth support and emergency rollback while keeping feature parity through phased mobile wind-down.
-  \item Moved web access and refresh tokens to \texttt{HttpOnly} cookies and migrated clients to client-based refresh, preventing account takeover in the event of XSS.
-  \item Designed Server-Driven UI (SDUI) authentication flows to support pluggable login methods, architected SSR token refresh with splash-screen handling, and led client-side rollout for the new authentication service.
-  \item Built an automated health-checking and failover system for SMS providers driven by real-time login success rates; deployed a production Passkey (WebAuthn/FIDO2) experiment and diagnosed root causes of login conversion drops.
-  \item Hardened the service mesh around Divar's PII services to enforce strict, authenticated access boundaries for consumers.
-  \item Designed degraded auth mode for database failures; investigated and benchmarked CockroachDB for infrastructure.
-  \item Root-caused production database and inter-datacenter incidents; found missing \texttt{TCP\_NODELAY} on Android (Square Wire) interacting with \texttt{grpc-go} \texttt{END\_STREAM} flushing (\href{https://github.com/grpc/grpc-go/issues/9618}{grpc-go \#9618}), improving latency and gRPC utilization.
+  \item Identified risks in Divar's legacy auth stack, owned the rewrite, and delivered a \textbf{zero-downtime} migration to an open-source identity platform---developed and integrated an Envoy plugin for dual-auth coexistence and emergency rollback while preserving feature parity through phased mobile wind-down.
+  \item Architected \textbf{in-mesh user-identity authentication} across all services in Divar's service mesh (including PII consumers), enforcing authenticated access boundaries at the mesh layer.
+  \item Hardened web session security by moving access/refresh tokens to \texttt{HttpOnly} cookies and migrating clients to client-based refresh, preventing account takeover in the event of XSS.
+  \item Designed Server-Driven UI (SDUI) authentication flows for pluggable login methods, architected SSR token refresh with splash-screen handling, and led client-side rollout for the new authentication service.
+  \item Built automated SMS provider health-checking and failover driven by real-time login success rates; deployed a production Passkey (WebAuthn/FIDO2) experiment and root-caused login conversion drops.
+  \item Designed degraded auth mode to sustain availability during DB outages; investigated and benchmarked CockroachDB.
+  \item Root-caused production latency spikes: diagnosed database storage bottlenecks, correlated response and DB latency with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing \texttt{TCP\_NODELAY} on Android (Square Wire) interacting with \texttt{grpc-go} \texttt{END\_STREAM} flushing (\href{https://github.com/grpc/grpc-go/issues/9618}{grpc-go \#9618}).
   \item System owner on Open-Platform: contributed to API design and implementation across Open-Platform and related services, owned DX and docs (\href{https://github.com/divar-ir/kenar-docs}{Kenar Docs}), and cut API gateway p99.9 latency from \textbf{200ms to $<$5ms} via OPA code generation---contributed to the \href{https://github.com/open-policy-agent/opa-envoy-plugin/pull/559}{OPA Envoy plugin} (\href{https://github.com/open-policy-agent/opa/releases/tag/v0.69.0}{v0.69.0}) and found an \href{https://github.com/open-policy-agent/opa/issues/6909}{OPA compiler inlining bug}.
-  \item Built protobuf-annotated distributed gRPC rate limiting and an RFC-compliant OAuth server.
+  \item Built protobuf-annotated distributed gRPC rate limiting and an RFC-compliant OAuth 2.0 server.
 \end{cvbullets}
 
 \vspace{2.5pt}
@@ -127,7 +132,7 @@
 \cvsection{Research \& Selected Projects}
 \begin{cvbullets}
   \item \textbf{Lock-Free Concurrency Research --- University of British Columbia (Remote)} --- Researched and implemented lock-free synchronization primitives and concurrent data structures and algorithms in C++ (completed).
-  \item \textbf{3D Portfolio \& Live SSH TUI} (\href{https://amirsalarsafaei.com}{amirsalarsafaei.com}) --- Rust/Tonic gRPC + PostgreSQL backend powering a Next.js/Three.js workspace (in-browser POSIX shell) and a live Bubble Tea SSH/WebSocket TUI (\mbox{\texttt{ssh ssh.amirsalarsafaei.com}}).
+  \item \textbf{3D Portfolio \& Live SSH TUI} (\href{https://amirsalarsafaei.com}{amirsalarsafaei.com}) --- Rust/Tonic gRPC + PostgreSQL backend powering a Next.js/Three.js workspace and a live Bubble Tea SSH/WebSocket TUI (\mbox{\texttt{ssh ssh.amirsalarsafaei.com}}).
   \item \textbf{SQLC PGX Monitoring} (\href{https://github.com/amirsalarsafaei/sqlc-pgx-monitoring}{GitHub}, 90+ stars) --- Go \texttt{pgx}/\texttt{sqlc} observability library providing OpenTelemetry metrics and traces, connection-pool monitoring, and \texttt{slog} integration.
 \end{cvbullets}
 

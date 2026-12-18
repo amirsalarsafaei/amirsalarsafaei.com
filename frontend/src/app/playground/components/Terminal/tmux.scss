@@ -179,6 +179,27 @@ $bar-border: #172830;
     font-size: 12px;
   }
 
+  .tmux-action {
+    padding: 3px 9px;
+    border: 1px solid rgba(67, 217, 173, 0.28);
+    border-radius: 5px;
+    background: rgba(67, 217, 173, 0.08);
+    color: $bar-fg;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+
+    &:hover {
+      background: rgba(67, 217, 173, 0.2);
+      border-color: rgba(94, 242, 194, 0.6);
+      color: $bar-green;
+    }
+  }
+
   .tmux-status-session {
     color: #ffcc66;
     font-weight: 700;

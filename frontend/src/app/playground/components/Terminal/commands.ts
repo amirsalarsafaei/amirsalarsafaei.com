@@ -15,6 +15,17 @@ import {
   parseOctalMode,
 } from "./fs";
 import { HOME, HOSTNAME, UID, USER } from "./defaultFileSystem";
+import {
+  emitCameraView,
+  emitMeshChaos,
+  emitOpenGame,
+  emitStudioTheme,
+  getStudioTheme,
+  STUDIO_THEME_ORDER,
+  STUDIO_THEMES,
+  type PlaygroundViewId,
+  type StudioThemeId,
+} from "../laptopInput";
 
 export interface ShellHandle {
   fs: FileSystem;
@@ -3341,6 +3352,163 @@ function runSsh(ctx: ExecContext): ExecResult {
   );
 }
 
+const CAM_ALIASES: Record<string, PlaygroundViewId> = {
+  room: "default",
+  default: "default",
+  reset: "default",
+  screen: "screen",
+  laptop: "screen",
+  keys: "keyboard",
+  keyboard: "keyboard",
+  gopher: "gopher",
+  ferris: "gopher",
+  mesh: "mesh",
+  cluster: "mesh",
+  envoy: "mesh",
+  tux: "tux",
+  linux: "tux",
+  homelab: "homelab",
+  rack: "homelab",
+  server: "homelab",
+  retro: "retro",
+  pc: "retro",
+};
+
+function runCam(ctx: ExecContext): ExecResult {
+  const target = (ctx.args[0] ?? "").toLowerCase();
+  if (!target || target === "-h" || target === "--help") {
+    return ok(
+      `usage: cam <view>\n\n` +
+        `  ${paint(ctx, C.cyan, "room")}      wide establishing shot\n` +
+        `  ${paint(ctx, C.cyan, "screen")}    dead-on laptop terminal\n` +
+        `  ${paint(ctx, C.cyan, "keys")}      macro view of the 85-key G14\n` +
+        `  ${paint(ctx, C.cyan, "gopher")}    Go Gopher + Rust Ferris corner\n` +
+        `  ${paint(ctx, C.cyan, "mesh")}      Tier-0 Service Mesh hologram console\n` +
+        `  ${paint(ctx, C.cyan, "tux")}       Linux Tux mascot\n` +
+        `  ${paint(ctx, C.cyan, "homelab")}   self-hosted server racks\n` +
+        `  ${paint(ctx, C.cyan, "retro")}     90s workstation desk\n`,
+    );
+  }
+  const view = CAM_ALIASES[target];
+  if (!view) {
+    return err(
+      ctx,
+      `unknown view '${target}' (try: room, screen, keys, gopher, mesh, tux, homelab, retro)`,
+    );
+  }
+  emitCameraView(view);
+  return ok(
+    `${paint(ctx, C.green, "→")} gliding camera to ${paint(ctx, C.bold + C.cyan, target)}\n`,
+  );
+}
+
+function runTheme(ctx: ExecContext): ExecResult {
+  const arg = (ctx.args[0] ?? "").toLowerCase();
+  if (!arg || arg === "-h" || arg === "--help") {
+    const active = getStudioTheme();
+    const list = STUDIO_THEME_ORDER.map((id) =>
+      id === active
+        ? paint(ctx, C.bold + C.green, `* ${id}`)
+        : `  ${id}`,
+    ).join("\n");
+    return ok(`usage: theme <${STUDIO_THEME_ORDER.join("|")}>\n\n${list}\n`);
+  }
+  if (!(arg in STUDIO_THEMES)) {
+    return err(
+      ctx,
+      `unknown theme '${arg}' (try: ${STUDIO_THEME_ORDER.join(", ")})`,
+    );
+  }
+  const id = arg as StudioThemeId;
+  emitStudioTheme(id);
+  return ok(
+    `${paint(ctx, C.green, "✓")} studio lighting + RGB keycaps switched to ${paint(ctx, C.bold + C.cyan, STUDIO_THEMES[id].label)}\n`,
+  );
+}
+
+function runChaos(ctx: ExecContext): ExecResult {
+  emitCameraView("mesh");
+  emitMeshChaos();
+  return ok(
+    `${paint(ctx, C.red, "WARN")}  mesh-01: injecting fault into AUTH-0 primary\n` +
+      `${paint(ctx, C.yellow, "ROUTE")} envoy-opa: circuit open → shifting traffic to FAILOVER\n` +
+      `${paint(ctx, C.cyan, "INFO")}  mesh-01: degraded mode active · auto-healing in 7.5s\n`,
+  );
+}
+
+function runHtop(ctx: ExecContext): ExecResult {
+  const g = (s: string) => paint(ctx, C.green, s);
+  const c = (s: string) => paint(ctx, C.cyan, s);
+  const y = (s: string) => paint(ctx, C.yellow, s);
+  const d = (s: string) => paint(ctx, C.gray, s);
+  const b = (s: string) => paint(ctx, C.bold, s);
+
+  return ok(
+    `  CPU[${g("|||||||||")}${d(".....................")} 28.4%]   Tasks: 42, 118 thr; 2 running\n` +
+      `  Mem[${c("||||||||||||")}${y("||||")}${d("..............")} 11.4G/32G]  Load average: 0.42 0.37 0.31\n` +
+      `  Swp[${d("..............................")}  0K/8.0G]   Uptime: 14 days, 07:18:42\n\n` +
+      `${b("  PID USER      PRI  CPU%  MEM%   TIME+  COMMAND")}\n` +
+      ` 1042 amirsalar  20   8.4   2.1  14:22.1  ${g("envoy-opa")} --policy-codegen --p99-target=5ms\n` +
+      ` 1088 amirsalar  20   6.1   3.4  09:11.8  ${c("tonic-backend")} --grpc-web :8000\n` +
+      ` 1104 amirsalar  20   4.8   1.9  06:44.0  ${g("tuissh")} --ssh :22 --ws /ws\n` +
+      ` 1201 postgres   20   3.2   6.8  21:03.5  ${c("postgres:16")} -D /var/lib/postgresql/data\n` +
+      ` 1337 amirsalar  20   2.9   4.2  04:19.2  ${y("next-server")} (standalone, R3F WebGL2)\n` +
+      ` 2041 amirsalar  20   0.6   0.3  00:01.4  ${d("bash -i (3D laptop tty1)")}\n`,
+  );
+}
+
+function runPing(ctx: ExecContext): ExecResult {
+  const host = ctx.args.find((a) => !a.startsWith("-")) ?? "ssh.amirsalarsafaei.com";
+  const g = (s: string) => paint(ctx, C.green, s);
+  const d = (s: string) => paint(ctx, C.gray, s);
+  const base = host.includes("divar") ? 2.1 : 4.4;
+  const times = [base, base + 0.3, base - 0.2, base + 0.1];
+  const lines = times.map(
+    (ms, i) =>
+      `64 bytes from ${host}: icmp_seq=${i + 1} ttl=58 time=${g(ms.toFixed(1) + " ms")}`,
+  );
+  const avg = (times.reduce((a, b) => a + b, 0) / times.length).toFixed(2);
+  const note = host.includes("divar")
+    ? `\n${d("# TCP_NODELAY enabled · zero Nagle/END_STREAM stalls")}\n`
+    : "\n";
+  return ok(
+    `PING ${host} (127.0.1.1) 56(84) bytes of data.\n` +
+      lines.join("\n") +
+      `\n\n--- ${host} ping statistics ---\n` +
+      `4 packets transmitted, 4 received, 0% packet loss\n` +
+      `rtt min/avg/max = ${(base - 0.2).toFixed(2)}/${avg}/${(base + 0.3).toFixed(2)} ms` +
+      note,
+  );
+}
+
+function runStack(ctx: ExecContext): ExecResult {
+  const g = (s: string) => paint(ctx, C.green, s);
+  const c = (s: string) => paint(ctx, C.cyan, s);
+  const y = (s: string) => paint(ctx, C.yellow, s);
+  const d = (s: string) => paint(ctx, C.gray, s);
+  const b = (s: string) => paint(ctx, C.bold, s);
+
+  return ok(
+    `${b("amirsalarsafaei.com — live system architecture")}\n` +
+      `${d("──────────────────────────────────────────────────────────────")}\n` +
+      `  ${c("Browser")}  Next.js 15 + React Three Fiber (WebGL2)\n` +
+      `     ${d("│")}      • 85-key interactive G14 + custom POSIX shell\n` +
+      `     ${d("│")}      • live 3D Service Mesh failover simulator\n` +
+      `     ${d("▼")} ${y("gRPC-Web (ConnectRPC / Buf Protobuf)")}\n` +
+      `  ${g("Backend")}  Rust + Tonic + SQLx (compile-time checked)\n` +
+      `     ${d("│")}      • blogs, tags, profile, and image uploads\n` +
+      `     ${d("├──▶")} ${c("PostgreSQL 16")} (sqlx migrations + offline cache)\n` +
+      `     ${d("└──▶")} ${g("Go Bubble Tea SSH TUI")} (${b("ssh ssh.amirsalarsafaei.com")})\n` +
+      `            • served over SSH (:22) and WebSocket (/terminal)\n` +
+      `${d("──────────────────────────────────────────────────────────────")}\n`,
+  );
+}
+
+function runSnake(ctx: ExecContext): ExecResult {
+  emitOpenGame("snake");
+  return ok(`${paint(ctx, C.green, "▶")} launching ./snake …\n`);
+}
+
 function runClear(ctx: ExecContext): ExecResult {
   if (ctx.args.length > 0) return err(ctx, "too many arguments");
   return { clear: true, code: 0 };
@@ -3537,7 +3705,15 @@ const registry: CommandSpec[] = [
   spec("realpath", "print resolved absolute paths", "realpath [-em] NAME...", runRealpath),
   spec("readlink", "print symbolic link targets", "readlink [-fn] NAME...", runReadlink),
 
-  // fun
+  // fun & room control
+  spec("cam", "move the 3D room camera", "cam [room|screen|keys|gopher|mesh|tux|homelab|retro]", runCam),
+  spec("theme", "switch 3D room lighting and RGB keycaps", "theme [emerald|amber|cyber|cobalt]", runTheme),
+  spec("chaos", "inject a failover fault into the 3D Service Mesh", "chaos", runChaos),
+  spec("htop", "show live service process telemetry", "htop", runHtop),
+  spec("top", "show live service process telemetry", "top", runHtop),
+  spec("ping", "send ICMP echo requests to a host", "ping [HOST]", runPing),
+  spec("stack", "print this site's architecture diagram", "stack", runStack),
+  spec("snake", "play the built-in Snake arcade game", "snake", runSnake),
   spec("cowsay", "a cow says what you tell it", "cowsay [STRING...]", runCowsay),
   spec("neofetch", "show off the system", "neofetch", runNeofetch),
   spec("ssh", "connect to the real site", "ssh [USER@]HOST", runSsh),

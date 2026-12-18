@@ -1,10 +1,15 @@
 "use client";
 
 import { useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Group, MathUtils, Mesh, Vector3 } from "three";
 import { useEffect, useRef } from "react";
 import type { GLTFResult } from "@/models/Gopher";
+import {
+  emitCameraView,
+  popPointerCursor,
+  pushPointerCursor,
+} from "@/app/playground/components/laptopInput";
 
 interface AnimatedGopherProps {
   scale?: number;
@@ -19,9 +24,15 @@ const SCRATCH_RAY = new Vector3();
 const SCRATCH_TARGET = new Vector3();
 const SCRATCH_LOOK_LEFT = new Vector3();
 const SCRATCH_LOOK_RIGHT = new Vector3();
+const SCRATCH_CAM_FWD = new Vector3();
 
 export default function AnimatedGopherModel(props: AnimatedGopherProps) {
   const modelRef = useRef<Group>(null);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const hoveredRef = useRef(false);
+  const exciteRef = useRef(0);
+  const baseY = props.position?.[1] ?? 0;
+
   const partsRef = useRef<{
     leftHand: Mesh | null;
     leftEye: Mesh | null;
@@ -51,14 +62,31 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
       leftPupil: root.getObjectByName("left_pupil") as Mesh | null,
       rightPupil: root.getObjectByName("right_pupil") as Mesh | null,
     };
+    return () => {
+      if (hoveredRef.current) {
+        hoveredRef.current = false;
+        popPointerCursor();
+      }
+    };
   }, []);
 
   useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.1);
+    const t = state.clock.elapsedTime;
     const { leftHand, leftEye, rightEye, leftPupil, rightPupil } =
       partsRef.current;
+
+    exciteRef.current = Math.max(0, exciteRef.current - dt * 1.4);
+
+    if (modelRef.current) {
+      const hop = Math.sin(exciteRef.current * Math.PI) * 0.55;
+      modelRef.current.position.y = baseY + hop;
+    }
+
     if (leftHand) {
-      leftHand.rotation.y =
-        0.09 + Math.sin(state.clock.elapsedTime * 2.1) * 0.65;
+      const waveSpeed = 2.1 + exciteRef.current * 7.5;
+      const waveAmp = 0.55 + exciteRef.current * 0.45;
+      leftHand.rotation.y = 0.09 + Math.sin(t * waveSpeed) * waveAmp;
     }
 
     if (leftEye && rightEye && leftPupil && rightPupil) {
@@ -67,46 +95,50 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
       leftEye.getWorldPosition(SCRATCH_LEFT_EYE);
       rightEye.getWorldPosition(SCRATCH_RIGHT_EYE);
 
+      // Project the pointer onto a plane perpendicular to the camera at the
+      // Gopher's depth so eye tracking stays smooth from every orbit angle.
       SCRATCH_RAY.set(pointer.x, pointer.y, 0.5).unproject(state.camera);
       SCRATCH_RAY.sub(state.camera.position).normalize();
-      const distance =
-        Math.abs(SCRATCH_RAY.z) > 1e-4
-          ? -state.camera.position.z / SCRATCH_RAY.z
+      state.camera.getWorldDirection(SCRATCH_CAM_FWD);
+
+      const eyeDepth = SCRATCH_LEFT_EYE.clone()
+        .sub(state.camera.position)
+        .dot(SCRATCH_CAM_FWD);
+      const denom = SCRATCH_RAY.dot(SCRATCH_CAM_FWD);
+      const rayDist =
+        Math.abs(denom) > 1e-4
+          ? MathUtils.clamp(eyeDepth / denom, 2, 60)
           : 15;
       SCRATCH_TARGET.copy(state.camera.position).addScaledVector(
         SCRATCH_RAY,
-        distance,
+        rayDist,
       );
-
-      if (state.size.width <= 768) {
-        SCRATCH_TARGET.x += pointer.x * 20;
-        SCRATCH_TARGET.y += pointer.y * 20;
-      }
 
       SCRATCH_LOOK_LEFT.copy(SCRATCH_TARGET).sub(SCRATCH_LEFT_EYE);
       SCRATCH_LOOK_RIGHT.copy(SCRATCH_TARGET).sub(SCRATCH_RIGHT_EYE);
 
-      const maxOffset = 0.15;
-      const dampStep = Math.min(delta, 0.1);
+      const maxOffset = 0.14;
 
       leftEye.rotation.x = -0.295;
       leftEye.rotation.y = -0.285;
 
       const targetLeftX =
-        -0.255 + MathUtils.clamp(SCRATCH_LOOK_LEFT.x * 0.05, -maxOffset, maxOffset);
+        -0.255 +
+        MathUtils.clamp(SCRATCH_LOOK_LEFT.x * 0.045, -maxOffset, maxOffset);
       const targetLeftY =
-        0.994 + MathUtils.clamp(SCRATCH_LOOK_LEFT.y * 0.05, -maxOffset, maxOffset);
+        0.994 +
+        MathUtils.clamp(SCRATCH_LOOK_LEFT.y * 0.045, -maxOffset, maxOffset);
       leftPupil.position.x = MathUtils.damp(
         leftPupil.position.x,
         targetLeftX,
         10,
-        dampStep,
+        dt,
       );
       leftPupil.position.y = MathUtils.damp(
         leftPupil.position.y,
         targetLeftY,
         10,
-        dampStep,
+        dt,
       );
       leftPupil.rotation.x = -0.296;
       leftPupil.rotation.y = -0.009;
@@ -115,20 +147,22 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
       rightEye.rotation.y = 0.265;
 
       const targetRightX =
-        0.788 + MathUtils.clamp(SCRATCH_LOOK_RIGHT.x * 0.05, -maxOffset, maxOffset);
+        0.788 +
+        MathUtils.clamp(SCRATCH_LOOK_RIGHT.x * 0.045, -maxOffset, maxOffset);
       const targetRightY =
-        0.871 + MathUtils.clamp(SCRATCH_LOOK_RIGHT.y * 0.05, -maxOffset, maxOffset);
+        0.871 +
+        MathUtils.clamp(SCRATCH_LOOK_RIGHT.y * 0.045, -maxOffset, maxOffset);
       rightPupil.position.x = MathUtils.damp(
         rightPupil.position.x,
         targetRightX,
         10,
-        dampStep,
+        dt,
       );
       rightPupil.position.y = MathUtils.damp(
         rightPupil.position.y,
         targetRightY,
         10,
-        dampStep,
+        dt,
       );
       rightPupil.rotation.x = 0.015;
       rightPupil.rotation.y = -0.07;
@@ -136,7 +170,47 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
   });
 
   return (
-    <group ref={modelRef} {...props} dispose={null}>
+    <group
+      ref={modelRef}
+      {...props}
+      dispose={null}
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        if (!hoveredRef.current) {
+          hoveredRef.current = true;
+          pushPointerCursor();
+        }
+      }}
+      onPointerOut={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        if (hoveredRef.current) {
+          hoveredRef.current = false;
+          popPointerCursor();
+        }
+      }}
+      onPointerDown={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        pointerStart.current = {
+          x: e.nativeEvent.clientX,
+          y: e.nativeEvent.clientY,
+        };
+      }}
+      onPointerUp={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        const start = pointerStart.current;
+        pointerStart.current = null;
+        if (!start) return;
+        if (
+          Math.hypot(
+            e.nativeEvent.clientX - start.x,
+            e.nativeEvent.clientY - start.y,
+          ) < 6
+        ) {
+          exciteRef.current = 1;
+          emitCameraView("gopher");
+        }
+      }}
+    >
       <mesh
         name="Object_4"
         geometry={nodes.Object_4.geometry}

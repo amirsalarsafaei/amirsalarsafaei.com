@@ -1,5 +1,25 @@
 @use "@/styles/variables" as *;
 
+.progressTrack {
+  position: fixed;
+  top: var(--navbar-height, 4rem);
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba($secondary-color, 0.12);
+  z-index: 900;
+  pointer-events: none;
+}
+
+.progressFill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, $secondary-color, $highlight-color);
+  box-shadow: 0 0 10px rgba($highlight-color, 0.65);
+  will-change: transform;
+}
+
 .blogContainer {
   max-width: 840px;
   margin: 0 auto;
@@ -103,9 +123,40 @@
 }
 
 .blogFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
   margin-top: $spacing-xl;
   padding-top: $spacing-md;
   border-top: 1px solid rgba($secondary-color, 0.14);
+
+  .backLink {
+    margin-bottom: 0;
+  }
+}
+
+.shareButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba($accent-color, 0.32);
+  border-radius: 999px;
+  background: rgba($accent-color, 0.08);
+  color: $highlight-color;
+  font-family: $code-font;
+  font-size: $font-size-xs;
+  cursor: pointer;
+  transition:
+    background-color $transition-speed $transition-timing,
+    border-color $transition-speed $transition-timing;
+
+  &:hover {
+    background: rgba($accent-color, 0.18);
+    border-color: rgba($highlight-color, 0.65);
+  }
 }
 
 // Empty / not-found state

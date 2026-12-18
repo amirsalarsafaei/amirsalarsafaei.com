@@ -6,13 +6,15 @@
   left: 0;
   right: 0;
   height: $navbar-height;
-  background: $primary-bg;
+  background: rgba($primary-bg, 0.88);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   padding: 0 2.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   z-index: 1000000000;
-  border-bottom: 1px solid rgba($highlight-color, 0.1);
+  border-bottom: 1px solid rgba($highlight-color, 0.12);
 
   &::before {
     content: "{";
@@ -90,13 +92,9 @@
         border-top: 1px solid rgba($highlight-color, 0.1);
       }
 
-      &::after {
-        display: none;
-      }
-
       .nav-link {
         display: block;
-        padding: 1rem 1.5rem; /* Reduced left padding by 0.5rem (8px) */
+        padding: 1rem 1.5rem;
         width: 100%;
         transition: all $transition-speed ease;
 
@@ -117,12 +115,13 @@
         right: 2rem;
         top: 50%;
         transform: translateY(-50%);
-        color: rgba($highlight-color, 0.3);
+        color: rgba($highlight-color, 0.35);
         font-family: $code-font;
         opacity: 0;
         transition: all $transition-speed ease;
       }
 
+      &:hover::after,
       &:active::after {
         opacity: 1;
         right: 1.5rem;
@@ -139,7 +138,9 @@
 
 .nav-item {
   position: relative;
-  padding: 0 1.65rem;
+  padding: 0 1.35rem;
+  display: flex;
+  align-items: center;
 
   &::before {
     content: "";
@@ -158,6 +159,49 @@
   &.is-active::before {
     transform: scaleX(1);
   }
+
+  &.nav-item--cmd {
+    padding-right: 0;
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+.nav-cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.24rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba($secondary-color, 0.3);
+  background: rgba($secondary-color, 0.08);
+  color: $highlight-color;
+  font-family: $code-font;
+  font-size: 0.78rem;
+  font-weight: $font-weight-semibold;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition:
+    background-color $transition-speed ease,
+    border-color $transition-speed ease,
+    transform $transition-speed ease;
+
+  &:hover {
+    background: rgba($accent-color, 0.18);
+    border-color: rgba($highlight-color, 0.6);
+    transform: translateY(-1px);
+  }
+
+  @media (max-width: $mobile-breakpoint) {
+    width: 100%;
+    padding: 0.85rem 1.5rem;
+    justify-content: flex-start;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
 }
 
 .nav-link {
@@ -172,23 +216,38 @@
     color: $highlight-color;
   }
 
+  .nav-ext {
+    display: inline-block;
+    margin-left: 0.25rem;
+    font-size: 0.78em;
+    opacity: 0.65;
+    transition: transform $transition-speed ease, opacity $transition-speed ease;
+  }
+
   &:hover {
     color: $highlight-color;
 
-    &::before {
-      content: "<";
-      position: absolute;
-      left: -14px;
-      opacity: 0.5;
-      animation: slideIn 0.25s ease;
+    .nav-ext {
+      opacity: 1;
+      transform: translate(1px, -1px);
     }
 
-    &::after {
-      content: "/>";
-      position: absolute;
-      right: -19px;
-      opacity: 0.5;
-      animation: slideIn 0.25s ease;
+    @media (min-width: #{$mobile-breakpoint + 1px}) {
+      &::before {
+        content: "<";
+        position: absolute;
+        left: -14px;
+        opacity: 0.5;
+        animation: slideIn 0.25s ease;
+      }
+
+      &::after {
+        content: "/>";
+        position: absolute;
+        right: -19px;
+        opacity: 0.5;
+        animation: slideIn 0.25s ease;
+      }
     }
   }
 }

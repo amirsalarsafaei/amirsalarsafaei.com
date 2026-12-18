@@ -8,7 +8,12 @@ import {
 import { TerminalController } from "./TerminalController";
 import { Command } from "./Command";
 import { applySuggestion, Suggestion } from "./completion";
-import { onLaptopKey, type LaptopKeyDetail } from "../laptopInput";
+import {
+  emitLaptopFocus,
+  onLaptopKey,
+  onRunCommand,
+  type LaptopKeyDetail,
+} from "../laptopInput";
 import "./command.scss";
 
 type TerminalProps = {
@@ -226,7 +231,12 @@ export function Terminal({ focused }: TerminalProps) {
 
     if (key === "Escape") {
       event.preventDefault();
-      setDismissed(true);
+      if (suggestionsOpen) {
+        setDismissed(true);
+      } else {
+        inputRef.current?.blur();
+        emitLaptopFocus(false);
+      }
       return;
     }
 
@@ -479,6 +489,20 @@ export function Terminal({ focused }: TerminalProps) {
   useEffect(
     () => onLaptopKey((detail) => laptopKeyHandler.current(detail)),
     [],
+  );
+
+  useEffect(
+    () =>
+      onRunCommand((cmd) => {
+        if (!cmd.trim()) return;
+        if (controller.isExited()) controller.reset();
+        controller.runCommand(cmd);
+        setTick((value) => value + 1);
+        setLine("");
+        setHistoryIndex(null);
+        resetSearch();
+      }),
+    [controller],
   );
 
   const prompt = controller.getPrompt();

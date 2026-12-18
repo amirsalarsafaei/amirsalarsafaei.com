@@ -16,11 +16,18 @@ const QUICK_NOTES = `# amirsalar@laptop — quick guide
 
 ## Try in 0:bash
   cat cv                     read the full updated resume
-  neofetch                   system vanity
-  ls -la                     explore the virtual filesystem
-  grep -rn "Divar" ~/cv      pipes, globs, redirects all work
-  cowsay "hi from 3D"        important productivity tool
-  help                       list every built-in command
+  stack                      architecture of this site (Next + Rust + Go)
+  chaos                      inject live failover into the 3D Service Mesh
+  theme cyber                recolor room lighting (emerald|amber|cyber|cobalt)
+  htop / ping divar.ir       process & latency diagnostics
+  cam mesh                   fly the 3D camera from inside the shell
+  snake                      launch the arcade Snake mini-game
+  neofetch / help            system vanity & all commands
+
+## Room Shortcuts (when terminal is unfocused — press Esc)
+  1..7                       Room · Screen · Keys · Gopher · Mesh · Tux · Lab
+  R                          reset camera to establishing view
+  ⌘K / Ctrl+K                global command palette anywhere on the site
 
 ## Live SSH Terminal
   ssh ssh.amirsalarsafaei.com
@@ -49,14 +56,30 @@ function Clock() {
   );
 }
 
-export default function Tmux({ focused }: { focused: boolean }) {
+export default function Tmux({
+  focused,
+  isFocusedView = false,
+  isExpanded = false,
+  onZoomScreen,
+  onExpandTerminal,
+}: {
+  focused: boolean;
+  isFocusedView?: boolean;
+  isExpanded?: boolean;
+  onZoomScreen?: () => void;
+  onExpandTerminal?: () => void;
+}) {
   const [activeTab, setActiveTab] = useState<TmuxTab>("bash");
 
   const activeMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
 
   return (
     <div className="tmux">
-      <div className="tmux-bar tmux-bar--top" role="tablist" aria-label="tmux windows">
+      <div
+        className="tmux-bar tmux-bar--top"
+        role="tablist"
+        aria-label="tmux windows"
+      >
         <span className="tmux-session">amirsalar@laptop</span>
         {TABS.map((tab) => {
           const isActive = tab.id === activeTab;
@@ -78,6 +101,32 @@ export default function Tmux({ focused }: { focused: boolean }) {
           );
         })}
         <span className="tmux-spacer" />
+        {!isExpanded && !isFocusedView && onZoomScreen && (
+          <button
+            type="button"
+            className="tmux-action"
+            onClick={(e) => {
+              e.stopPropagation();
+              onZoomScreen();
+            }}
+            title="Zoom camera to screen"
+          >
+            zoom
+          </button>
+        )}
+        {onExpandTerminal && (
+          <button
+            type="button"
+            className="tmux-action"
+            onClick={(e) => {
+              e.stopPropagation();
+              onExpandTerminal();
+            }}
+            title={isExpanded ? "Return to 3D room" : "Open 2D fullscreen terminal"}
+          >
+            {isExpanded ? "close [esc]" : "expand ⤢"}
+          </button>
+        )}
         <span className="tmux-badge">POSIX</span>
       </div>
 
@@ -106,6 +155,9 @@ export default function Tmux({ focused }: { focused: boolean }) {
           {activeMeta.index}:{activeMeta.label}*
         </span>
         <span className="tmux-spacer" />
+        <span className="tmux-status-item">
+          {focused ? "INSERT" : "NAV · click to type"}
+        </span>
         <span className="tmux-status-item">tty1</span>
         <Clock />
       </div>

@@ -168,12 +168,23 @@ export default function AboutMe3DCanvas() {
           />
           <ContactShadows
             position={[0, 0.005, 0]}
+            frames={1}
             opacity={0.55}
             scale={10}
             blur={2.2}
             far={5}
             color="#000000"
           />
+
+          <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[1.05, 1.12, 48]} />
+            <meshBasicMaterial
+              color="#43d9ad"
+              transparent
+              opacity={0.28}
+              depthWrite={false}
+            />
+          </mesh>
 
           <OrbitControls
             target={[0, RACK_TARGET_HEIGHT * 0.48, 0]}

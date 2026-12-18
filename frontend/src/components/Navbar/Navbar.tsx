@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { openCommandPalette } from "@/components/CommandPalette/CommandPalette";
 
 import "./Navbar.scss";
 
@@ -15,7 +16,6 @@ const navItems: NavItem[] = [
   { label: "Home", path: "/" },
   { label: "Blogs", path: "/blogs" },
   { label: "About Me", path: "/aboutme" },
-  { label: "Terminal", path: "/terminal" },
   { label: "Github", path: "https://github.com/amirsalarsafaei" },
 ];
 
@@ -65,12 +65,15 @@ const Navbar = () => {
               {item.path.startsWith("http") ? (
                 <a
                   href={item.path}
-                  className="nav-link"
+                  className="nav-link nav-link--external"
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setIsOpen(false)}
                 >
                   {item.label}
+                  <span className="nav-ext" aria-hidden>
+                    ↗
+                  </span>
                 </a>
               ) : (
                 <Link
@@ -85,6 +88,20 @@ const Navbar = () => {
             </li>
           );
         })}
+        <li className="nav-item nav-item--cmd">
+          <button
+            type="button"
+            className="nav-cmd-btn"
+            onClick={() => {
+              setIsOpen(false);
+              openCommandPalette();
+            }}
+            title="Open command palette (⌘K / Ctrl+K)"
+            aria-label="Open command palette"
+          >
+            <span>⌘K</span>
+          </button>
+        </li>
       </ul>
     </nav>
   );

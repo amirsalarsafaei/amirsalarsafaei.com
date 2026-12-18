@@ -118,10 +118,10 @@ $terminal-time-size: 0.8rem;
           position: absolute;
           top: 0.075em;
           height: 1.2em;
-          width: 0.61em;
+          width: 1ch;
           border: 1.5px solid $terminal-success;
           background-color: transparent;
-          left: calc(var(--cursor-position) * 0.601em);
+          left: calc(var(--cursor-position) * 1ch);
           opacity: 0.65;
         }
 
@@ -137,7 +137,7 @@ $terminal-time-size: 0.8rem;
       .cmd-ghost {
         position: absolute;
         top: 0;
-        left: calc(var(--cursor-position) * 0.601em);
+        left: calc(var(--cursor-position) * 1ch);
         color: rgba(171, 178, 191, 0.38);
         pointer-events: none;
         user-select: none;

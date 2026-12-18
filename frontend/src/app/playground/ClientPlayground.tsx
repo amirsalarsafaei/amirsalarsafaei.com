@@ -29,7 +29,6 @@ function PlaygroundFallback() {
         <div className={styles.links}>
           <Link href="/aboutme">about me →</Link>
           <Link href="/blogs">blogs →</Link>
-          <Link href="/terminal">terminal →</Link>
         </div>
       </div>
     </section>

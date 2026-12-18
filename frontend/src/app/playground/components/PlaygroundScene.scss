@@ -23,6 +23,238 @@
   overflow: hidden;
 }
 
+// ── Top Engineering HUD + Station Inspector ─────────────────────────────────
+
+.playground-hud {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  pointer-events: none;
+  font-family: $code-font;
+  transition: opacity 220ms ease;
+
+  &.playground-hud--quiet {
+    opacity: 0.28;
+
+    &:hover,
+    &:focus-within {
+      opacity: 1;
+    }
+  }
+}
+
+.hud-card {
+  pointer-events: auto;
+  background: rgba($card-bg, 0.8);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba($secondary-color, 0.22);
+  border-radius: 11px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba($highlight-color, 0.08);
+  color: $text-bright;
+  animation: hudReveal 0.35s $transition-timing both;
+}
+
+.hud-identity {
+  max-width: 390px;
+  padding: 10px 12px;
+}
+
+.hud-identity__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hud-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: $text-color;
+  letter-spacing: 0.02em;
+}
+
+.hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+
+  &.is-live {
+    background: $highlight-color;
+    box-shadow: 0 0 10px rgba($highlight-color, 0.75);
+  }
+
+  &.is-sleep {
+    background: $terminal-red;
+    box-shadow: 0 0 8px rgba($terminal-red, 0.65);
+  }
+}
+
+.hud-sep {
+  opacity: 0.45;
+}
+
+.hud-host {
+  color: $accent-color;
+}
+
+.hud-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: $text-color;
+  cursor: pointer;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+
+  &:hover {
+    color: $highlight-color;
+    background: rgba($secondary-color, 0.12);
+    border-color: rgba($secondary-color, 0.28);
+  }
+
+  svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+.hud-role {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: $text-color;
+
+  strong {
+    color: $text-bright;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.hud-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba($secondary-color, 0.24);
+  background: rgba($secondary-color, 0.07);
+  color: $text-bright;
+  font-family: $code-font;
+  font-size: 11px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+
+  svg {
+    width: 11px;
+    height: 11px;
+    color: $accent-color;
+  }
+
+  &:hover {
+    background: rgba($accent-color, 0.16);
+    border-color: rgba($highlight-color, 0.5);
+    color: $highlight-color;
+    transform: translateY(-1px);
+  }
+
+  &--primary {
+    background: rgba($accent-color, 0.16);
+    border-color: rgba($accent-color, 0.44);
+    color: $highlight-color;
+    font-weight: $font-weight-semibold;
+
+    &:hover {
+      background: rgba($accent-color, 0.26);
+      border-color: $highlight-color;
+    }
+  }
+}
+
+.hud-inspector {
+  width: 280px;
+  padding: 10px 12px;
+}
+
+.hud-inspector__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.hud-tag {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  color: $accent-color;
+  font-weight: $font-weight-semibold;
+}
+
+.hud-fps {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba($secondary-color, 0.24);
+  background: rgba($primary-bg, 0.65);
+  color: $highlight-color;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-inspector__title {
+  font-size: 13px;
+  font-weight: $font-weight-semibold;
+  color: $text-bright;
+}
+
+.hud-inspector__detail {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: $text-color;
+}
+
+.hud-inspector__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+// ── Scene Loader ────────────────────────────────────────────────────────────
+
 .scene-loader {
   position: absolute;
   top: 50%;
@@ -73,13 +305,15 @@
   color: $terminal-muted;
 }
 
+// ── Bottom Camera Dock ──────────────────────────────────────────────────────
+
 .controls-container {
   position: fixed;
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 100000000;
-  width: min(95vw, 790px);
+  width: min(96vw, 880px);
   font-family: $code-font;
 }
 
@@ -89,13 +323,13 @@
   gap: 8px;
   padding: 7px 8px;
   color: $blog-text-color;
-  background: rgba($card-bg, 0.84);
+  background: rgba($card-bg, 0.86);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba($secondary-color, 0.22);
+  border: 1px solid rgba($secondary-color, 0.24);
   border-radius: 12px;
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.45),
+    0 10px 30px rgba(0, 0, 0, 0.48),
     inset 0 1px 0 rgba($highlight-color, 0.08);
   animation: controlsRise 0.35s ease both;
 }
@@ -166,8 +400,8 @@
 
     &.is-active {
       color: $text-bright;
-      background: rgba($accent-color, 0.14);
-      border-color: rgba($accent-color, 0.38);
+      background: rgba($accent-color, 0.16);
+      border-color: rgba($accent-color, 0.42);
     }
 
     svg {
@@ -193,8 +427,8 @@
       color: #00add8;
     }
 
-    .music-icon {
-      color: #ce9178;
+    .mesh-icon {
+      color: #5ef2c2;
     }
 
     .keyboard-icon {
@@ -204,7 +438,53 @@
     .tux-icon {
       color: #e6e6e6;
     }
+
+    .lab-icon {
+      color: #4fc3f7;
+    }
   }
+}
+
+.controls-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  color: $text-color;
+  background: rgba($secondary-color, 0.06);
+  border: 1px solid rgba($secondary-color, 0.18);
+  border-radius: 8px;
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+
+  &:hover {
+    color: $highlight-color;
+    background: rgba($accent-color, 0.14);
+    border-color: rgba($accent-color, 0.42);
+  }
+
+  &.is-on {
+    color: $highlight-color;
+    background: rgba($accent-color, 0.14);
+    border-color: rgba($accent-color, 0.38);
+  }
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.controls-theme-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: block;
 }
 
 .controls-power {
@@ -246,9 +526,58 @@
   }
 }
 
-@media (max-width: 720px) {
+// ── 2D Expanded Terminal Overlay ────────────────────────────────────────────
+
+.expanded-terminal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: rgba(2, 6, 5, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: hudReveal 0.18s ease both;
+}
+
+.expanded-terminal-modal {
+  width: min(1040px, 100%);
+  height: min(680px, calc(100dvh - 5rem));
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba($accent-color, 0.36);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.65),
+    0 0 40px rgba($accent-color, 0.12);
+
+  .tmux .pane * {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 960px) {
+  .hud-inspector {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .playground-hud {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .hud-identity {
+    max-width: calc(100vw - 20px);
+    padding: 8px 10px;
+  }
+
   .controls-container {
-    width: min(95vw, 480px);
+    width: min(96vw, 520px);
+    bottom: 12px;
   }
 
   .controls-ssh code {
@@ -264,6 +593,18 @@
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hudReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
 
   to {

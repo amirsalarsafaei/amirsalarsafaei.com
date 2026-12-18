@@ -4,58 +4,100 @@ import React, { useState } from "react";
 import {
   FaCube,
   FaDesktop,
-  FaMusic,
   FaLinux,
   FaKeyboard,
   FaTerminal,
   FaRegCopy,
   FaCheck,
   FaPowerOff,
+  FaServer,
+  FaVolumeUp,
+  FaVolumeMute,
+  FaProjectDiagram,
 } from "react-icons/fa";
 import copy from "copy-to-clipboard";
 import { GopherIcon } from "./GopherIcon";
+import {
+  STUDIO_THEMES,
+  type PlaygroundViewId,
+  type StudioThemeId,
+} from "./laptopInput";
 
 interface CameraControlsUIProps {
   activeView: string;
   laptopPowered: boolean;
-  onViewChange: (view: string) => void;
+  soundOn: boolean;
+  theme: StudioThemeId;
+  onViewChange: (view: PlaygroundViewId) => void;
   onPowerToggle: () => void;
+  onSoundToggle: () => void;
+  onCycleTheme: () => void;
 }
 
 const SSH_COMMAND = "ssh ssh.amirsalarsafaei.com";
 
-const VIEWS: { id: string; label: string; icon: React.ReactNode }[] = [
+const VIEWS: {
+  id: PlaygroundViewId;
+  keyHint: string;
+  label: string;
+  icon: React.ReactNode;
+}[] = [
   {
     id: "default",
+    keyHint: "1",
     label: "Room",
     icon: <FaCube className="room-icon" />,
   },
   {
     id: "screen",
+    keyHint: "2",
     label: "Screen",
     icon: <FaDesktop className="screen-icon" />,
   },
   {
     id: "keyboard",
+    keyHint: "3",
     label: "Keys",
     icon: <FaKeyboard className="keyboard-icon" />,
   },
   {
     id: "gopher",
+    keyHint: "4",
     label: "Gopher",
     icon: <GopherIcon className="gopher-icon" />,
   },
-  { id: "music", label: "Music", icon: <FaMusic className="music-icon" /> },
-  { id: "tux", label: "Tux", icon: <FaLinux className="tux-icon" /> },
+  {
+    id: "mesh",
+    keyHint: "5",
+    label: "Mesh",
+    icon: <FaProjectDiagram className="mesh-icon" />,
+  },
+  {
+    id: "tux",
+    keyHint: "6",
+    label: "Tux",
+    icon: <FaLinux className="tux-icon" />,
+  },
+  {
+    id: "homelab",
+    keyHint: "7",
+    label: "Lab",
+    icon: <FaServer className="lab-icon" />,
+  },
 ];
 
 const CameraControlsUI: React.FC<CameraControlsUIProps> = ({
   activeView,
   laptopPowered,
+  soundOn,
+  theme,
   onViewChange,
   onPowerToggle,
+  onSoundToggle,
+  onCycleTheme,
 }) => {
   const [copied, setCopied] = useState(false);
+  const palette = STUDIO_THEMES[theme];
 
   const handleCopy = () => {
     copy(SSH_COMMAND);
@@ -87,7 +129,7 @@ const CameraControlsUI: React.FC<CameraControlsUIProps> = ({
                 className={isActive ? "is-active" : undefined}
                 aria-pressed={isActive}
                 onClick={() => onViewChange(v.id)}
-                title={`Focus ${v.label}`}
+                title={`Focus ${v.label} (key ${v.keyHint})`}
               >
                 {v.icon}
                 <span className="cam-label">{v.label}</span>
@@ -95,6 +137,33 @@ const CameraControlsUI: React.FC<CameraControlsUIProps> = ({
             );
           })}
         </div>
+
+        <button
+          type="button"
+          className="controls-icon-btn"
+          onClick={onCycleTheme}
+          title={`Studio lighting: ${palette.label} (click to cycle)`}
+          aria-label={`Studio lighting: ${palette.label}. Click to cycle theme`}
+        >
+          <span
+            className="controls-theme-dot"
+            style={{
+              background: palette.bright,
+              boxShadow: `0 0 10px ${palette.primary}`,
+            }}
+          />
+        </button>
+
+        <button
+          type="button"
+          className={`controls-icon-btn${soundOn ? " is-on" : ""}`}
+          onClick={onSoundToggle}
+          title={soundOn ? "Mute key clicks" : "Enable mechanical key clicks"}
+          aria-label={soundOn ? "Mute key clicks" : "Enable mechanical key clicks"}
+          aria-pressed={soundOn}
+        >
+          {soundOn ? <FaVolumeUp aria-hidden /> : <FaVolumeMute aria-hidden />}
+        </button>
 
         <button
           type="button"

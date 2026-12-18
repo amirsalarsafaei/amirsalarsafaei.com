@@ -1,9 +1,17 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import {
+  emitCameraView,
+  popPointerCursor,
+  pushPointerCursor,
+  STUDIO_THEMES,
+  type PlaygroundViewId,
+  type StudioThemeId,
+} from "./laptopInput";
 
 // Room props are deliberately limited to what the room is about: the homelab
 // rack that runs the site and a beige 90s workstation. Sourced from Sketchfab
@@ -253,38 +261,261 @@ function RackStatusLeds({
   );
 }
 
-export default function RoomProps() {
+function ClickableZone({
+  view,
+  children,
+}: {
+  view: PlaygroundViewId;
+  children: React.ReactNode;
+}) {
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const hoveredRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (hoveredRef.current) {
+        hoveredRef.current = false;
+        popPointerCursor();
+      }
+    };
+  }, []);
+
+  return (
+    <group
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        if (!hoveredRef.current) {
+          hoveredRef.current = true;
+          pushPointerCursor();
+        }
+      }}
+      onPointerOut={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        if (hoveredRef.current) {
+          hoveredRef.current = false;
+          popPointerCursor();
+        }
+      }}
+      onPointerDown={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        pointerStart.current = {
+          x: e.nativeEvent.clientX,
+          y: e.nativeEvent.clientY,
+        };
+      }}
+      onPointerUp={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        const start = pointerStart.current;
+        pointerStart.current = null;
+        if (!start) return;
+        if (
+          Math.hypot(
+            e.nativeEvent.clientX - start.x,
+            e.nativeEvent.clientY - start.y,
+          ) < 6
+        ) {
+          emitCameraView(view);
+        }
+      }}
+    >
+      {children}
+    </group>
+  );
+}
+
+// Low-profile glowing floor traces linking the hero laptop workspace back to
+// the homelab server racks and retro workstation, with light packets pulsing
+// along the path so the whole room reads as one live connected system.
+const TRACE_PATHS: {
+  points: [number, number, number][];
+  channel: "primary" | "secondary" | "bright";
+  speed: number;
+  offset: number;
+}[] = [
+  {
+    points: [
+      [4, 0.12, -14.7],
+      [4, 0.12, -28],
+      [40, 0.12, -28],
+      [40, 0.12, -50],
+    ],
+    channel: "primary",
+    speed: 0.22,
+    offset: 0,
+  },
+  {
+    points: [
+      [8, 0.12, -14.7],
+      [8, 0.12, -25.5],
+      [49, 0.12, -25.5],
+      [49, 0.12, -49],
+    ],
+    channel: "secondary",
+    speed: 0.17,
+    offset: 0.45,
+  },
+  {
+    points: [
+      [-6, 0.12, -14.7],
+      [-6, 0.12, -24],
+      [-31, 0.12, -24],
+      [-31, 0.12, -31],
+    ],
+    channel: "bright",
+    speed: 0.19,
+    offset: 0.25,
+  },
+  {
+    points: [
+      [10, 0.12, -1.2],
+      [15.4, 0.12, -1.2],
+    ],
+    channel: "bright",
+    speed: 0.48,
+    offset: 0.1,
+  },
+];
+
+function samplePolyline(
+  points: [number, number, number][],
+  t: number,
+  out: THREE.Vector3,
+) {
+  let total = 0;
+  const segLengths: number[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1, z1] = points[i];
+    const [x2, y2, z2] = points[i + 1];
+    const len = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+    segLengths.push(len);
+    total += len;
+  }
+  let target = t * total;
+  for (let i = 0; i < segLengths.length; i++) {
+    const len = segLengths[i];
+    if (target <= len || i === segLengths.length - 1) {
+      const f = len > 0 ? target / len : 0;
+      const [x1, y1, z1] = points[i];
+      const [x2, y2, z2] = points[i + 1];
+      out.set(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, z1 + (z2 - z1) * f);
+      return;
+    }
+    target -= len;
+  }
+}
+
+function DataBusTraces({ theme }: { theme: StudioThemeId }) {
+  const palette = STUDIO_THEMES[theme];
+  const packetRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const scratch = useMemo(() => new THREE.Vector3(), []);
+
+  const colorFor = (ch: "primary" | "secondary" | "bright") => palette[ch];
+
+  const segments = useMemo(() => {
+    return TRACE_PATHS.flatMap((trace, traceIdx) => {
+      const list: {
+        key: string;
+        position: [number, number, number];
+        args: [number, number, number];
+        channel: "primary" | "secondary" | "bright";
+      }[] = [];
+      for (let i = 0; i < trace.points.length - 1; i++) {
+        const [x1, y1, z1] = trace.points[i];
+        const [x2, , z2] = trace.points[i + 1];
+        const dx = Math.abs(x2 - x1);
+        const dz = Math.abs(z2 - z1);
+        list.push({
+          key: `${traceIdx}-${i}`,
+          position: [(x1 + x2) / 2, y1, (z1 + z2) / 2],
+          args: [Math.max(0.11, dx + 0.11), 0.02, Math.max(0.11, dz + 0.11)],
+          channel: trace.channel,
+        });
+      }
+      return list;
+    });
+  }, []);
+
+  useFrame(({ clock }) => {
+    const elapsed = clock.getElapsedTime();
+    TRACE_PATHS.forEach((trace, idx) => {
+      const mesh = packetRefs.current[idx];
+      if (!mesh) return;
+      const phase = (elapsed * trace.speed + trace.offset) % 1;
+      samplePolyline(trace.points, phase, scratch);
+      mesh.position.set(scratch.x, scratch.y + 0.05, scratch.z);
+    });
+  });
+
   return (
     <group>
+      {segments.map((seg) => (
+        <mesh key={seg.key} position={seg.position}>
+          <boxGeometry args={seg.args} />
+          <meshBasicMaterial
+            color={colorFor(seg.channel)}
+            transparent
+            opacity={0.22}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+      {TRACE_PATHS.map((trace, idx) => (
+        <mesh
+          key={`pkt-${idx}`}
+          ref={(el) => {
+            packetRefs.current[idx] = el;
+          }}
+        >
+          <boxGeometry args={[0.36, 0.08, 0.36]} />
+          <meshBasicMaterial color={colorFor(trace.channel)} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export default function RoomProps({
+  theme = "emerald",
+}: {
+  theme?: StudioThemeId;
+}) {
+  return (
+    <group>
+      <DataBusTraces theme={theme} />
+
       {/* Back-left corner: the old workstation, angled in toward the room so
           it is not a flat slab against the wall. */}
-      <RetroWorkstation position={[-31, 0, -34]} rotation={[0, 0.65, 0]} />
+      <ClickableZone view="retro">
+        <RetroWorkstation position={[-31, 0, -34]} rotation={[0, 0.65, 0]} />
+      </ClickableZone>
 
       {/* Homelab wall at the back right — the same rack that runs the site. */}
-      <FittedModel
-        model="serverRack"
-        height={13}
-        position={[40, 0, -52]}
-        rotation={[0, 0.12, 0]}
-        tint="#a2adaa"
-      />
-      <RackStatusLeds
-        position={[40, 0, -52]}
-        rotation={[0, 0.12, 0]}
-        phase={0}
-      />
-      <FittedModel
-        model="serverRack"
-        height={13}
-        position={[49, 0, -51]}
-        rotation={[0, -0.08, 0]}
-        tint="#a2adaa"
-      />
-      <RackStatusLeds
-        position={[49, 0, -51]}
-        rotation={[0, -0.08, 0]}
-        phase={2.3}
-      />
+      <ClickableZone view="homelab">
+        <FittedModel
+          model="serverRack"
+          height={13}
+          position={[40, 0, -52]}
+          rotation={[0, 0.12, 0]}
+          tint="#a2adaa"
+        />
+        <RackStatusLeds
+          position={[40, 0, -52]}
+          rotation={[0, 0.12, 0]}
+          phase={0}
+        />
+        <FittedModel
+          model="serverRack"
+          height={13}
+          position={[49, 0, -51]}
+          rotation={[0, -0.08, 0]}
+          tint="#a2adaa"
+        />
+        <RackStatusLeds
+          position={[49, 0, -51]}
+          rotation={[0, -0.08, 0]}
+          phase={2.3}
+        />
+      </ClickableZone>
       {/* Cool kicker so the rack fronts read instead of going to silhouette.
           Set well in front of the racks: close up it burns a hotspot into the
           nearest panel instead of grazing the row. */}

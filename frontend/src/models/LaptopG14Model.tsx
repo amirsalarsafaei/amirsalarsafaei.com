@@ -9,9 +9,15 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import {
+  emitCameraView,
   emitLaptopFocus,
   emitLaptopKey,
+  isExternalUiFocused,
   isLaptopTerminalFocused,
+  playKeyClick,
+  popPointerCursor,
+  pushPointerCursor,
+  resetPointerCursor,
 } from "@/app/playground/components/laptopInput";
 
 /**
@@ -334,6 +340,7 @@ type KeyRuntime = {
 
 type LaptopModelProps = ThreeElements["group"] & {
   powered: boolean;
+  keyHue?: number;
   onPowerToggle: () => void;
 };
 
@@ -468,6 +475,7 @@ function createLegendMask(map: THREE.Texture | null) {
 
 export default function Model({
   powered,
+  keyHue = 0.51,
   onPowerToggle,
   ...props
 }: LaptopModelProps) {
@@ -593,7 +601,13 @@ export default function Model({
   const powerMesh = useRef<THREE.Mesh>(null);
   const rgbLight = useRef<THREE.PointLight>(null);
   const poweredRef = useRef(powered);
+  const keyHueTargetRef = useRef(keyHue);
+  const keyHueCurrentRef = useRef(keyHue);
   const onPowerToggleRef = useRef(onPowerToggle);
+
+  useEffect(() => {
+    keyHueTargetRef.current = keyHue;
+  }, [keyHue]);
   const powerPointer = useRef<{ x: number; y: number } | null>(null);
   const stickyShift = useRef(false);
   const stickyCtrl = useRef(false);
@@ -645,33 +659,31 @@ export default function Model({
       if (event.repeat) {
         return;
       }
+      // Never hijack browser shortcuts (Cmd/Alt combos, function keys) or keys
+      // intended for navbar links, HUD buttons, or open dialogs like Snake.
+      if (event.metaKey || event.altKey || isExternalUiFocused(event.target)) {
+        return;
+      }
+      if (/^F\d+$/.test(event.code)) {
+        return;
+      }
       const name = CODE_TO_KEY[event.code];
       const key = name ? byName.get(name) : undefined;
       if (!key) {
         return;
       }
+      if (!poweredRef.current) {
+        return;
+      }
+      // Only animate & route keys when the laptop terminal is actively focused;
+      // otherwise let room camera shortcuts (1-7, R, etc.) handle them cleanly.
+      if (!isLaptopTerminalFocused()) {
+        return;
+      }
       key.held = true;
       key.flash = 1;
       key.pressedUntil = performance.now() + PRESS_HOLD_MS;
-      if (!poweredRef.current) {
-        onPowerToggleRef.current();
-        return;
-      }
-      // While the terminal input has focus the browser types the character
-      // natively; injecting it too would double every keystroke.
-      if (isLaptopTerminalFocused()) {
-        return;
-      }
-      const shift = event.shiftKey;
-      const caps = event.getModifierState("CapsLock");
-      const ctrl = event.ctrlKey || event.metaKey;
-      const char = charFor(name, shift, caps);
-      if (!shouldSendKey(name, char)) {
-        return;
-      }
-      event.preventDefault();
-      emitLaptopFocus();
-      emitLaptopKey({ key: name, char, shift, caps, ctrl });
+      playKeyClick(key.wavePhase - 0.5);
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
@@ -785,7 +797,7 @@ export default function Model({
       planeGeometry.dispose();
       glowTexture?.dispose();
       legendMask?.dispose();
-      document.body.style.cursor = "";
+      resetPointerCursor();
     };
   }, [glowTexture, keyData, legendMask, planeGeometry, powerButton]);
 
@@ -793,9 +805,14 @@ export default function Model({
     const dt = Math.min(delta, 0.05);
     const time = clock.elapsedTime;
     const isOn = poweredRef.current;
-    // One shared cyan/light-blue hue: every key sits in the same palette and
-    // drifts slowly between cyan and blue as a whole.
-    const hue = 0.54 + Math.sin(time * 0.3) * 0.03;
+    // Smoothly morph keyboard RGB hue to match the active studio theme.
+    keyHueCurrentRef.current = THREE.MathUtils.damp(
+      keyHueCurrentRef.current,
+      keyHueTargetRef.current,
+      4.5,
+      dt,
+    );
+    const hue = (keyHueCurrentRef.current + Math.sin(time * 0.3) * 0.025 + 1) % 1;
 
     for (const key of keyData) {
       const target =
@@ -887,9 +904,21 @@ export default function Model({
     }
   });
 
-  const pointerCursor = (on: boolean) => {
-    document.body.style.cursor = on ? "pointer" : "";
+  const setKeyHovered = (key: KeyRuntime, next: boolean) => {
+    if (key.hovered === next) return;
+    key.hovered = next;
+    if (next) pushPointerCursor();
+    else popPointerCursor();
   };
+
+  const setPowerHovered = (next: boolean) => {
+    if (!powerButton || powerButton.hovered === next) return;
+    powerButton.hovered = next;
+    if (next) pushPointerCursor();
+    else popPointerCursor();
+  };
+
+  const lidPointer = useRef<{ x: number; y: number } | null>(null);
 
   return (
     <group {...props} dispose={null}>
@@ -913,6 +942,25 @@ export default function Model({
           name="ScreenDisplay"
           geometry={nodes.ScreenDisplay.geometry}
           material={materials["Material.001"]}
+          onPointerDown={(event: ThreeEvent<PointerEvent>) => {
+            lidPointer.current = {
+              x: event.nativeEvent.clientX,
+              y: event.nativeEvent.clientY,
+            };
+          }}
+          onPointerUp={(event: ThreeEvent<PointerEvent>) => {
+            const start = lidPointer.current;
+            lidPointer.current = null;
+            if (!start) return;
+            const dist = Math.hypot(
+              event.nativeEvent.clientX - start.x,
+              event.nativeEvent.clientY - start.y,
+            );
+            if (dist < 6) {
+              emitCameraView("screen");
+              if (poweredRef.current) emitLaptopFocus(true);
+            }
+          }}
         />
 
         {keyData.map((key) => (
@@ -931,7 +979,7 @@ export default function Model({
               key.touched = true;
               key.flash = 1;
               key.pressedUntil = performance.now() + PRESS_HOLD_MS;
-              pointerCursor(true);
+              playKeyClick(key.wavePhase - 0.5);
               if (!poweredRef.current) {
                 onPowerToggleRef.current();
                 return;
@@ -948,14 +996,12 @@ export default function Model({
             }}
             onPointerOver={(event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation();
-              key.hovered = true;
-              pointerCursor(true);
+              setKeyHovered(key, true);
             }}
             onPointerOut={(event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation();
-              key.hovered = false;
+              setKeyHovered(key, false);
               key.touched = false;
-              pointerCursor(false);
             }}
           />
         ))}
@@ -974,11 +1020,11 @@ export default function Model({
                 powerButton.pressed = true;
                 powerButton.flash = 1;
                 powerButton.pressedUntil = performance.now() + PRESS_HOLD_MS;
+                playKeyClick(-0.4);
                 powerPointer.current = {
                   x: event.nativeEvent.clientX,
                   y: event.nativeEvent.clientY,
                 };
-                pointerCursor(true);
               }}
               onPointerUp={(event: ThreeEvent<PointerEvent>) => {
                 event.stopPropagation();
@@ -998,14 +1044,12 @@ export default function Model({
               }}
               onPointerOver={(event: ThreeEvent<PointerEvent>) => {
                 event.stopPropagation();
-                powerButton.hovered = true;
-                pointerCursor(true);
+                setPowerHovered(true);
               }}
               onPointerOut={(event: ThreeEvent<PointerEvent>) => {
                 event.stopPropagation();
-                powerButton.hovered = false;
+                setPowerHovered(false);
                 powerButton.pressed = false;
-                pointerCursor(false);
               }}
             />
             <mesh

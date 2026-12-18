@@ -16,32 +16,51 @@ import {
 } from "react";
 import * as THREE from "three";
 
-// Room bounds — must match the ROOM_* constants in RoomStructure.tsx.
-const ROOM_HALF_W = 70;
-const ROOM_HALF_D = 70;
-const ROOM_HEIGHT = 42;
-const CAM_PAD = 6;
 import Loading from "./Loading";
-
 import "./PlaygroundScene.scss";
 import Screen from "./Screen";
-import MusicPlayer from "./MusicPlayer";
+import MeshConsole from "./MeshConsole";
 import RoomStructure from "./RoomStructure";
 import RoomProps from "./RoomProps";
 import StudioEnvironment from "./StudioEnvironment";
+import PlaygroundHud from "./PlaygroundHud";
+import Tmux from "./Terminal/Tmux";
+import SnakeGame from "../games/SnakeGame";
+import { GameStatsProvider } from "../games/GameStats";
+import {
+  emitLaptopFocus,
+  emitMeshChaos,
+  emitRunCommand,
+  emitStudioTheme,
+  getStudioTheme,
+  isExternalUiFocused,
+  isLaptopTerminalFocused,
+  onCameraView,
+  onOpenGame,
+  onStudioTheme,
+  setKeySoundEnabled,
+  STUDIO_THEME_ORDER,
+  STUDIO_THEMES,
+  type PlaygroundViewId,
+  type StudioThemeId,
+} from "./laptopInput";
 
 import { OrbitControls, Grid, ContactShadows } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import CameraControlsUI from "./CameraControlsUI";
 
+// Room bounds — must match the ROOM_* constants in RoomStructure.tsx.
+const ROOM_HALF_W = 70;
+const ROOM_HALF_D = 70;
+const ROOM_HEIGHT = 42;
+const CAM_PAD = 6;
+
 type Vec3 = [number, number, number];
 
-const mobilePosition: Vec3 = [0, 15, 50];
-const mobileTarget: Vec3 = [0, 10, 0];
-const desktopPosition: Vec3 = [0, 15, 25];
-const desktopTarget: Vec3 = [0, 10, 0];
-const keyboardPosition: Vec3 = [0, 11, 18];
-const keyboardTarget: Vec3 = [0, 1.2, -1.5];
+const mobilePosition: Vec3 = [0, 16, 42];
+const mobileTarget: Vec3 = [0, 5.2, -4.5];
+const desktopPosition: Vec3 = [0, 12.5, 24.5];
+const desktopTarget: Vec3 = [0, 5.2, -4.5];
 
 const useIsMobile = () => {
   const [isMobile, setIsMobile] = useState(false);
@@ -63,34 +82,43 @@ const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 
 function getPresetPose(
-  view: string,
+  view: PlaygroundViewId,
   isMobile: boolean,
 ): { position: Vec3; target: Vec3 } {
   switch (view) {
+    case "screen":
+      // Dead-on perpendicular to the -0.34 rad tilted laptop display.
+      return isMobile
+        ? { position: [0, 10.6, 7.6], target: [0, 5.72, -7.16] }
+        : { position: [0, 9.45, 3.85], target: [0, 5.72, -7.16] };
+    case "keyboard":
+      return isMobile
+        ? { position: [0, 11.5, 13.5], target: [0, 1.1, -2.0] }
+        : { position: [0, 9.2, 8.2], target: [0, 1.1, -2.0] };
     case "gopher":
       return {
-        position: [2, 10.81, 14.24],
-        target: [-2.84, 9.44, 5.96],
+        position: [-3.2, 6.2, 10.6],
+        target: [-11.5, 3.8, -5.2],
       };
-    case "music":
+    case "mesh":
       return {
-        position: [10.8, 5.2, 10.8],
-        target: [17.0, 3.1, -1.2],
+        position: [11.2, 5.2, 7.6],
+        target: [15.4, 3.3, -1.2],
       };
     case "tux":
       return {
-        position: [2.26, 9.68, 8.74],
-        target: [5.67, 8.97, 1.66],
+        position: [7.2, 5.2, 2.8],
+        target: [12.0, 3.4, -10.0],
       };
-    case "screen":
+    case "homelab":
       return {
-        position: [0, 11.4, 10.5],
-        target: [0, 8.2, -3.5],
+        position: [36.5, 9.2, -30.0],
+        target: [44.5, 6.5, -51.5],
       };
-    case "keyboard":
+    case "retro":
       return {
-        position: keyboardPosition,
-        target: keyboardTarget,
+        position: [-19.5, 8.5, -20.5],
+        target: [-31.0, 5.2, -34.0],
       };
     default:
       return isMobile
@@ -180,7 +208,7 @@ function BackdropGlow() {
 
 // Subtle low-profile studio mat framing the hero laptop and mascots so they
 // feel grounded on the floor grid rather than floating over raw lines.
-function WorkspaceMat() {
+function WorkspaceMat({ accent }: { accent: string }) {
   return (
     <group position={[0, 0.03, -4.2]}>
       <mesh receiveShadow>
@@ -193,11 +221,11 @@ function WorkspaceMat() {
       </mesh>
       <mesh position={[0, 0.035, 10.52]}>
         <boxGeometry args={[32.12, 0.03, 0.08]} />
-        <meshBasicMaterial color="#2bbc8a" transparent opacity={0.35} />
+        <meshBasicMaterial color={accent} transparent opacity={0.4} />
       </mesh>
       <mesh position={[0, 0.035, -10.52]}>
         <boxGeometry args={[32.12, 0.03, 0.08]} />
-        <meshBasicMaterial color="#2bbc8a" transparent opacity={0.22} />
+        <meshBasicMaterial color={accent} transparent opacity={0.26} />
       </mesh>
     </group>
   );
@@ -238,7 +266,7 @@ function DustMotes({ count = 90 }: { count?: number }) {
   );
 }
 
-function ScreenGlow({ powered }: { powered: boolean }) {
+function ScreenGlow({ powered, color }: { powered: boolean; color: string }) {
   const lightRef = useRef<THREE.PointLight>(null);
   const current = useRef(0);
 
@@ -256,7 +284,7 @@ function ScreenGlow({ powered }: { powered: boolean }) {
     <pointLight
       ref={lightRef}
       position={[0, 6.4, -6.1]}
-      color="#5ef2c2"
+      color={color}
       intensity={0}
       distance={24}
       decay={2}
@@ -265,7 +293,7 @@ function ScreenGlow({ powered }: { powered: boolean }) {
 }
 
 interface ViewRequest {
-  view: string;
+  view: PlaygroundViewId;
   nonce: number;
 }
 
@@ -293,7 +321,7 @@ const Controls = ({
 
     if (animatingRef.current) {
       const step = Math.min(delta, 0.1);
-      const lambda = 6.5;
+      const lambda = 7.2;
       camera.position.x = THREE.MathUtils.damp(
         camera.position.x,
         desiredPosRef.current.x,
@@ -333,8 +361,8 @@ const Controls = ({
       );
 
       if (
-        camera.position.distanceTo(desiredPosRef.current) < 0.04 &&
-        controls.target.distanceTo(desiredTargetRef.current) < 0.04
+        camera.position.distanceTo(desiredPosRef.current) < 0.03 &&
+        controls.target.distanceTo(desiredTargetRef.current) < 0.03
       ) {
         camera.position.copy(desiredPosRef.current);
         controls.target.copy(desiredTargetRef.current);
@@ -353,12 +381,12 @@ const Controls = ({
       -ROOM_HALF_D + CAM_PAD,
       ROOM_HALF_D - CAM_PAD,
     );
-    camera.position.y = clamp(camera.position.y, 1, ROOM_HEIGHT - CAM_PAD);
+    camera.position.y = clamp(camera.position.y, 1.2, ROOM_HEIGHT - CAM_PAD);
 
     const target = controls.target as THREE.Vector3;
     target.x = clamp(target.x, -ROOM_HALF_W + CAM_PAD, ROOM_HALF_W - CAM_PAD);
     target.z = clamp(target.z, -ROOM_HALF_D + CAM_PAD, ROOM_HALF_D - CAM_PAD);
-    target.y = clamp(target.y, 1, ROOM_HEIGHT - CAM_PAD);
+    target.y = clamp(target.y, 0.8, ROOM_HEIGHT - CAM_PAD);
   });
 
   useEffect(() => {
@@ -388,21 +416,33 @@ const Controls = ({
     <OrbitControls
       ref={controlsRef}
       onStart={handleControlStart}
-      minPolarAngle={Math.PI / 4}
-      maxPolarAngle={Math.PI / 1.5}
+      minPolarAngle={Math.PI / 5}
+      maxPolarAngle={Math.PI / 2 - 0.04}
       minDistance={5}
       maxDistance={52}
       enablePan={true}
       enableZoom={true}
       enableRotate={true}
       enableDamping={true}
-      dampingFactor={0.06}
-      rotateSpeed={0.55}
+      dampingFactor={0.07}
+      rotateSpeed={0.58}
     />
   );
 };
 
-export default function Playground() {
+const HOTKEY_VIEWS: Record<string, PlaygroundViewId> = {
+  "1": "default",
+  "2": "screen",
+  "3": "keyboard",
+  "4": "gopher",
+  "5": "mesh",
+  "6": "tux",
+  "7": "homelab",
+  "8": "retro",
+  "0": "default",
+};
+
+function PlaygroundContent() {
   const isMobile = useIsMobile();
   const [viewRequest, setViewRequest] = useState<ViewRequest>({
     view: "default",
@@ -410,47 +450,165 @@ export default function Playground() {
   });
   const [activeView, setActiveView] = useState<string>("default");
   const [laptopPowered, setLaptopPowered] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
+  const [theme, setTheme] = useState<StudioThemeId>(() => getStudioTheme());
+  const [snakeOpen, setSnakeOpen] = useState(false);
+  const [terminalExpanded, setTerminalExpanded] = useState(false);
 
-  const handleViewChange = useCallback((view: string) => {
+  const palette = STUDIO_THEMES[theme];
+
+  const handleViewChange = useCallback((view: PlaygroundViewId) => {
     setActiveView(view);
     setViewRequest((prev) => ({ view, nonce: prev.nonce + 1 }));
+    if (view !== "screen" && view !== "keyboard") {
+      emitLaptopFocus(false);
+    }
   }, []);
 
   const handleUserOrbit = useCallback(() => {
     setActiveView((current) => (current === "custom" ? current : "custom"));
+    emitLaptopFocus(false);
   }, []);
+
+  const handleSoundToggle = useCallback(() => {
+    setSoundOn((prev) => {
+      const next = !prev;
+      setKeySoundEnabled(next);
+      return next;
+    });
+  }, []);
+
+  const handleCycleTheme = useCallback(() => {
+    const idx = STUDIO_THEME_ORDER.indexOf(theme);
+    const next = STUDIO_THEME_ORDER[(idx + 1) % STUDIO_THEME_ORDER.length];
+    emitStudioTheme(next);
+  }, [theme]);
+
+  const handleInjectChaos = useCallback(() => {
+    handleViewChange("mesh");
+    emitMeshChaos();
+  }, [handleViewChange]);
+
+  const handleRunStack = useCallback(() => {
+    setLaptopPowered(true);
+    handleViewChange("screen");
+    emitLaptopFocus(true);
+    setTimeout(() => emitRunCommand("stack"), 120);
+  }, [handleViewChange]);
+
+  // Listen for camera / theme / game triggers emitted from 3D props, shell, or Command Palette.
+  useEffect(() => onCameraView((view) => handleViewChange(view)), [handleViewChange]);
+  useEffect(() => onStudioTheme((next) => setTheme(next)), []);
+  useEffect(
+    () =>
+      onOpenGame((game) => {
+        if (game === "snake") {
+          emitLaptopFocus(false);
+          setTerminalExpanded(false);
+          setSnakeOpen(true);
+        }
+      }),
+    [],
+  );
+
+  // Room keyboard shortcuts (only active when terminal & modals are not focused).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (terminalExpanded) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setTerminalExpanded(false);
+        }
+        return;
+      }
+      if (snakeOpen) return;
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isLaptopTerminalFocused() ||
+        isExternalUiFocused(event.target)
+      ) {
+        return;
+      }
+
+      const mapped = HOTKEY_VIEWS[event.key];
+      if (mapped) {
+        event.preventDefault();
+        handleViewChange(mapped);
+        return;
+      }
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        handleViewChange("default");
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        setLaptopPowered(true);
+        handleViewChange("screen");
+        emitLaptopFocus(true);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleViewChange, snakeOpen, terminalExpanded]);
 
   return (
     <div className="playground-container">
+      <PlaygroundHud
+        activeView={activeView}
+        laptopPowered={laptopPowered}
+        theme={theme}
+        onViewChange={handleViewChange}
+        onOpenSnake={() => {
+          emitLaptopFocus(false);
+          setSnakeOpen(true);
+        }}
+        onExpandTerminal={() => {
+          setLaptopPowered(true);
+          setTerminalExpanded(true);
+        }}
+        onRunStack={handleRunStack}
+        onInjectChaos={handleInjectChaos}
+      />
+
       <CameraControlsUI
         activeView={activeView}
         laptopPowered={laptopPowered}
+        soundOn={soundOn}
+        theme={theme}
         onViewChange={handleViewChange}
         onPowerToggle={() => setLaptopPowered((on) => !on)}
+        onSoundToggle={handleSoundToggle}
+        onCycleTheme={handleCycleTheme}
       />
+
       <Canvas
         className="playground"
         dpr={[1, 2]}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 0.94,
+          toneMappingExposure: 0.96,
         }}
         camera={{
           position: isMobile ? mobilePosition : desktopPosition,
           fov: 45,
         }}
+        onPointerMissed={() => emitLaptopFocus(false)}
       >
         <Suspense fallback={null}>
           <SceneLifecycle />
           <fog attach="fog" args={["#07100d", 85, 250]} />
-          <ambientLight color={"#d7e6e0"} intensity={0.16} />
-          <hemisphereLight args={["#6b8b80", "#1e2b26", 0.28]} />
+          <ambientLight color={"#d7e6e0"} intensity={0.18} />
+          <hemisphereLight args={["#6b8b80", "#1e2b26", 0.3]} />
           <RoomStructure />
-          <RoomProps />
+          <RoomProps theme={theme} />
           <BackdropGlow />
           <DustMotes />
-          <StudioEnvironment intensity={0.4} />
+          <StudioEnvironment intensity={0.42} />
 
           {/* Key — warm, high front-right */}
           <directionalLight
@@ -461,14 +619,14 @@ export default function Playground() {
           {/* Fill — soft and cool from the front-left */}
           <directionalLight
             position={[-18, 14, 12]}
-            intensity={0.42}
+            intensity={0.44}
             color="#7fb6d9"
           />
-          {/* Rim — teal from behind, separates silhouettes from the room */}
+          {/* Rim — theme accent from behind, separates silhouettes from the room */}
           <directionalLight
             position={[0, 18, -30]}
-            intensity={0.65}
-            color="#4fd8b0"
+            intensity={0.72}
+            color={palette.rim}
           />
           {/* Soft overhead fill */}
           <pointLight
@@ -481,17 +639,17 @@ export default function Playground() {
           {/* Low colour accents on either side of the room */}
           <pointLight
             position={[-38, 10, -14]}
-            intensity={55}
+            intensity={58}
             distance={90}
             decay={2}
-            color="#2bbc8a"
+            color={palette.primary}
           />
           <pointLight
             position={[38, 10, -18]}
-            intensity={45}
+            intensity={48}
             distance={90}
             decay={2}
-            color="#4fc3f7"
+            color={palette.secondary}
           />
           {/* Wall wash behind the laptop */}
           <pointLight
@@ -499,14 +657,14 @@ export default function Playground() {
             intensity={170}
             distance={90}
             decay={2}
-            color="#2b8372"
+            color={palette.wallWash}
           />
           <pointLight
             position={[36, 20, -58]}
             intensity={170}
             distance={90}
             decay={2}
-            color="#2b8372"
+            color={palette.wallWash}
           />
           {/* Pool of light over the laptop and mascots */}
           <spotLight
@@ -520,7 +678,7 @@ export default function Playground() {
           />
 
           <group position={[0, 0, 0]}>
-            <WorkspaceMat />
+            <WorkspaceMat accent={palette.primary} />
             <Grid
               position={[0, 0.1, 0]}
               args={[75, 75]}
@@ -535,8 +693,11 @@ export default function Playground() {
               followCamera={false}
               infiniteGrid={true}
             />
+            {/* Baked once (frames={1}) so contact shadows never re-render the
+                entire scene every animation frame. */}
             <ContactShadows
               position={[0, 0.14, 0]}
+              frames={1}
               opacity={0.52}
               scale={50}
               blur={2.4}
@@ -549,29 +710,65 @@ export default function Playground() {
           <LaptopG14Model
             scale={5}
             powered={laptopPowered}
+            keyHue={palette.keyHue}
             onPowerToggle={() => setLaptopPowered((on) => !on)}
           />
-          <ScreenGlow powered={laptopPowered} />
+          <ScreenGlow powered={laptopPowered} color={palette.bright} />
           <AnimatedGopherModel
             scale={3}
             rotation={[0, 0.5, 0]}
-            position={[-12, 7, -10]}
+            position={[-12, 6.0, -10]}
           />
           <Tux scale={0.12} position={[12, 0, -10]} rotation={[0, -0.5, 0]} />
-          <MusicPlayer />
+          <MeshConsole theme={theme} />
           <FerrisCrab
             scale={11}
             position={[-11, 0, 0]}
             rotation={[0, 0.7, 0]}
           />
-          <Screen powered={laptopPowered} />
+          <Screen
+            powered={laptopPowered && !terminalExpanded}
+            isFocusedView={activeView === "screen" || activeView === "keyboard"}
+            onExpandTerminal={() => setTerminalExpanded(true)}
+          />
           <Controls
             viewRequest={viewRequest}
             onUserOrbit={handleUserOrbit}
           />
         </Suspense>
       </Canvas>
+
       <Loading />
+
+      {terminalExpanded && (
+        <div
+          className="expanded-terminal-overlay"
+          role="dialog"
+          aria-label="Expanded laptop terminal"
+          onClick={() => setTerminalExpanded(false)}
+        >
+          <div
+            className="expanded-terminal-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Tmux
+              focused={true}
+              isExpanded={true}
+              onExpandTerminal={() => setTerminalExpanded(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {snakeOpen && <SnakeGame onClose={() => setSnakeOpen(false)} />}
     </div>
+  );
+}
+
+export default function Playground() {
+  return (
+    <GameStatsProvider>
+      <PlaygroundContent />
+    </GameStatsProvider>
   );
 }

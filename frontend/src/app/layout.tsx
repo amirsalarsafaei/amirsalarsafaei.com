@@ -6,6 +6,7 @@ import "@/styles/_base.scss"; // Global styles first
 import QueryProvider from "@/providers/QueryProvider";
 import { GrpcProvider } from "@/providers/GrpcProvider";
 import Navbar from "@/components/Navbar/Navbar";
+import CommandPalette from "@/components/CommandPalette/CommandPalette";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { getSiteUrl } from "@/utils/seo";
 
@@ -127,6 +128,7 @@ export default function RootLayout({
           <GrpcProvider>
             <Navbar />
             <div className="pageContent">{children}</div>
+            <CommandPalette />
           </GrpcProvider>
         </QueryProvider>
       </body>

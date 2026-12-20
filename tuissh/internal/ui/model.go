@@ -139,8 +139,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resizeViewport()
 		m.renderAlbumArt()
 		m.renderProfileImage()
-		if m.view == viewAbout {
-			m.showAbout()
+		if m.view == viewAbout && m.profileLoaded {
+			m.refreshAbout()
 		} else if m.view == viewLinks && m.profileLoaded {
 			m.showMarkdown(linksMarkdown(m.profile))
 		}
@@ -152,8 +152,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.colorful = msg.Profile == colorprofile.TrueColor || msg.Profile == colorprofile.ANSI256
 		m.renderAlbumArt()
 		m.renderProfileImage()
-		if m.view == viewAbout {
-			m.showAbout()
+		if m.view == viewAbout && m.profileLoaded {
+			m.refreshAbout()
 		}
 		return m, tea.Batch(m.maybeStartAnim(), m.maybeLoadAlbumArt())
 
@@ -233,8 +233,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err == nil && msg.img != nil {
 			m.profileImg = msg.img
 			m.renderProfileImage()
-			if m.view == viewAbout {
-				m.showAbout()
+			if m.view == viewAbout && m.profileLoaded {
+				m.refreshAbout()
 			}
 		}
 		return m, nil
@@ -384,14 +384,14 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if !m.imagesOn {
 			m.albumArt = nil
 			m.profileImgRendered = ""
-			if m.view == viewAbout {
-				m.showAbout()
+			if m.view == viewAbout && m.profileLoaded {
+				m.refreshAbout()
 			}
 			return m, nil
 		}
 		m.renderProfileImage()
-		if m.view == viewAbout {
-			m.showAbout()
+		if m.view == viewAbout && m.profileLoaded {
+			m.refreshAbout()
 		}
 		return m, m.maybeLoadAlbumArt()
 	}
@@ -647,8 +647,23 @@ func (m *Model) showMarkdown(md string) {
 }
 
 // showAbout fills the viewport with a neofetch-style profile header (photo next
-// to identity metadata on wide terminals) above the bio, skills, and resume.
+// to identity metadata on wide terminals) above the bio, skills, and resume,
+// resetting scroll to the top.
 func (m *Model) showAbout() {
+	m.renderAbout(true)
+}
+
+// refreshAbout re-renders the about viewport while preserving the current
+// scroll position across resizes, color-profile updates, and image toggles.
+func (m *Model) refreshAbout() {
+	m.renderAbout(false)
+}
+
+func (m *Model) renderAbout(resetTop bool) {
+	prevY := 0
+	if m.readyViewport && !resetTop {
+		prevY = m.viewport.YOffset()
+	}
 	m.resizeViewport()
 	content := m.renderMarkdown(aboutMarkdown(m.profile))
 	if m.imagesOn && m.profileImgRendered != "" {
@@ -660,7 +675,7 @@ func (m *Model) showAbout() {
 				m.styles.Violet.Render("role  ")+m.styles.Dim.Render(": ")+m.styles.Accent.Render(m.profile.title),
 				m.styles.Violet.Render("web   ")+m.styles.Dim.Render(": ")+"https://amirsalarsafaei.com",
 				m.styles.Violet.Render("ssh   ")+m.styles.Dim.Render(": ")+"ssh ssh.amirsalarsafaei.com",
-				m.styles.Violet.Render("stack ")+m.styles.Dim.Render(": ")+"Go · Rust · TypeScript · NixOS",
+				m.styles.Violet.Render("stack ")+m.styles.Dim.Render(": ")+"Go · Rust · TypeScript · Python · NixOS",
 			)
 			hero := lipgloss.JoinHorizontal(lipgloss.Center, m.profileImgRendered, "   ", meta)
 			content = hero + "\n\n" + content
@@ -669,7 +684,11 @@ func (m *Model) showAbout() {
 		}
 	}
 	m.viewport.SetContent(content)
-	m.viewport.GotoTop()
+	if resetTop {
+		m.viewport.GotoTop()
+	} else {
+		m.viewport.SetYOffset(prevY)
+	}
 }
 
 // frameMsg advances the shader and service-mesh animations.

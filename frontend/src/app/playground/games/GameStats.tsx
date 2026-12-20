@@ -6,10 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
-export type GameId = "snake" | "whackAGopher";
+export type GameId = "snake";
 
 type Scores = Partial<Record<GameId, number>>;
 
@@ -17,17 +18,12 @@ const STORAGE_KEY = "playground.gameStats.v1";
 
 const GAME_LABELS: Record<GameId, string> = {
   snake: "Snake",
-  whackAGopher: "Whack-a-Gopher",
 };
-
-type LaunchTarget = "snake" | null;
 
 interface GameStatsContextValue {
   bestScores: Scores;
   submitScore: (game: GameId, score: number) => boolean;
   label: (game: GameId) => string;
-  launch: LaunchTarget;
-  setLaunch: (target: LaunchTarget) => void;
 }
 
 const GameStatsContext = createContext<GameStatsContextValue | null>(null);
@@ -50,27 +46,26 @@ export function GameStatsProvider({
   children: React.ReactNode;
 }) {
   const [bestScores, setBestScores] = useState<Scores>({});
-  const [launch, setLaunch] = useState<LaunchTarget>(null);
+  const bestRef = useRef<Scores>({});
 
   useEffect(() => {
-    setBestScores(loadScores());
+    const loaded = loadScores();
+    bestRef.current = loaded;
+    setBestScores(loaded);
   }, []);
 
   const submitScore = useCallback((game: GameId, score: number) => {
-    let improved = false;
-    setBestScores((prev) => {
-      const best = prev[game] ?? 0;
-      if (score <= best) return prev;
-      improved = true;
-      const next = { ...prev, [game]: score };
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // localStorage disabled — silent, the in-memory value still updates.
-      }
-      return next;
-    });
-    return improved;
+    const best = bestRef.current[game] ?? 0;
+    if (score <= best) return false;
+    const next: Scores = { ...bestRef.current, [game]: score };
+    bestRef.current = next;
+    setBestScores(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // localStorage disabled — silent, the in-memory value still updates.
+    }
+    return true;
   }, []);
 
   const value = useMemo<GameStatsContextValue>(
@@ -78,10 +73,8 @@ export function GameStatsProvider({
       bestScores,
       submitScore,
       label: (game) => GAME_LABELS[game],
-      launch,
-      setLaunch,
     }),
-    [bestScores, submitScore, launch],
+    [bestScores, submitScore],
   );
 
   return (

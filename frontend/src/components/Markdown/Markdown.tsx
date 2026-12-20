@@ -1,31 +1,42 @@
 import {
-  ReactNode,
-  ComponentType,
+  type CSSProperties,
+  type ReactNode,
   lazy,
   Suspense,
   useEffect,
   useRef,
   useState,
 } from "react";
+import type { Mermaid } from "mermaid";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import copy from "copy-to-clipboard";
 
+type PrismStyle = Record<string, CSSProperties>;
+
 const DynamicSyntaxHighlighter = lazy(() =>
   import("react-syntax-highlighter").then((module) => ({
-    default: module.PrismAsync as any,
+    default: module.PrismAsync,
   })),
-) as ComponentType<any>;
+);
 
-const DynamicSpotify = lazy(() =>
-  import("react-spotify-embed").then((module) => ({
-    default: module.Spotify,
-  })),
-) as ComponentType<any>;
+function toSpotifyEmbedUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.origin !== "https://open.spotify.com") return null;
+    const normalizedPath = parsed.pathname.replace(/\/intl-\w+\//, "/");
+    if (!/^\/(track|album|playlist|artist|episode|show)\/[a-zA-Z0-9]+/.test(normalizedPath)) {
+      return null;
+    }
+    return `https://open.spotify.com/embed${normalizedPath}`;
+  } catch {
+    return null;
+  }
+}
 
-let vscDarkPlusStyle: any = null;
-const loadVscDarkPlusStyle = async () => {
+let vscDarkPlusStyle: PrismStyle | null = null;
+const loadVscDarkPlusStyle = async (): Promise<PrismStyle> => {
   if (!vscDarkPlusStyle) {
     const styleModule = await import(
       "react-syntax-highlighter/dist/esm/styles/prism"
@@ -35,18 +46,24 @@ const loadVscDarkPlusStyle = async () => {
   return vscDarkPlusStyle;
 };
 
-// Dynamic mermaid loading
-let mermaidInstance: any = null;
-const loadMermaid = async () => {
-  if (!mermaidInstance) {
-    const [mermaidModule, configModule] = await Promise.all([
+let mermaidPromise: Promise<Mermaid> | null = null;
+const loadMermaid = (): Promise<Mermaid> => {
+  if (!mermaidPromise) {
+    mermaidPromise = Promise.all([
       import("mermaid"),
       import("@/components/mermaidConfig"),
-    ]);
-    mermaidInstance = mermaidModule.default;
-    mermaidInstance.initialize(configModule.mermaidConfig);
+    ])
+      .then(([mermaidModule, configModule]) => {
+        const instance = mermaidModule.default;
+        instance.initialize(configModule.mermaidConfig);
+        return instance;
+      })
+      .catch((error) => {
+        mermaidPromise = null;
+        throw error;
+      });
   }
-  return mermaidInstance;
+  return mermaidPromise;
 };
 
 import styles from "./Markdown.module.scss";
@@ -57,7 +74,7 @@ interface MarkdownProps {
 
 interface CodeBlockProps {
   language: string;
-  style: any;
+  style: PrismStyle | null;
   children: ReactNode;
 }
 
@@ -77,7 +94,7 @@ function CodeBlock({ language, style, children }: CodeBlockProps) {
   }, []);
 
   const handleCopy = () => {
-    copy(String(children));
+    copy(String(children).replace(/\n$/, ""));
     setCopied(true);
 
     if (resetTimer.current) clearTimeout(resetTimer.current);
@@ -125,37 +142,35 @@ function CodeBlock({ language, style, children }: CodeBlockProps) {
 }
 
 export default function Markdown({ content }: MarkdownProps) {
-  const mermaidInitialized = useRef(false);
-  const [syntaxStyle, setSyntaxStyle] = useState<any>(null);
+  const [syntaxStyle, setSyntaxStyle] = useState<PrismStyle | null>(null);
 
   useEffect(() => {
-    loadVscDarkPlusStyle().then(setSyntaxStyle);
-  }, []);
-
-  useEffect(() => {
-    const initializeMermaid = async () => {
-      if (!mermaidInitialized.current) {
-        try {
-          await loadMermaid();
-          mermaidInitialized.current = true;
-        } catch (error) {
-          console.error("Failed to load mermaid:", error);
-        }
-      }
+    let active = true;
+    loadVscDarkPlusStyle().then((style) => {
+      if (active) setSyntaxStyle(style);
+    });
+    return () => {
+      active = false;
     };
-    initializeMermaid();
   }, []);
 
   useEffect(() => {
+    if (!document.querySelector(".mermaid")) return;
+    let cancelled = false;
     const renderMermaid = async () => {
       try {
         const mermaid = await loadMermaid();
-        await mermaid.run({ querySelector: ".mermaid" });
+        if (!cancelled) {
+          await mermaid.run({ querySelector: ".mermaid" });
+        }
       } catch (error) {
         console.error("Mermaid rendering error:", error);
       }
     };
-    renderMermaid();
+    void renderMermaid();
+    return () => {
+      cancelled = true;
+    };
   }, [content]);
 
   return (
@@ -164,11 +179,18 @@ export default function Markdown({ content }: MarkdownProps) {
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[rehypeRaw]}
       components={{
-        code({ node, className, children, ...props }) {
+        code({ className, children, ...props }) {
           const match = /language-(\w+)/.exec(className || "");
           const language = match?.[1];
 
           if (!language) {
+            if (String(children).includes("\n")) {
+              return (
+                <CodeBlock language="text" style={syntaxStyle}>
+                  {children}
+                </CodeBlock>
+              );
+            }
             return (
               <code className={styles.inlineCode} {...props}>
                 {children}
@@ -178,22 +200,24 @@ export default function Markdown({ content }: MarkdownProps) {
 
           if (language.startsWith("spotify")) {
             const spotifyUrl = String(children).trim();
-            const isValidSpotifyUrl =
-              /^https:\/\/open\.spotify\.com\/(track|album|playlist|artist)\/[a-zA-Z0-9]+/.test(
-                spotifyUrl,
-              );
+            const embedUrl = toSpotifyEmbedUrl(spotifyUrl);
 
-            if (isValidSpotifyUrl) {
+            if (embedUrl) {
               return (
                 <div className={styles.spotifyEmbed}>
-                  <Suspense fallback={<div>Loading Spotify embed...</div>}>
-                    <DynamicSpotify
-                      link={spotifyUrl}
-                      wide
-                      height={300}
-                      style={{ marginBottom: "-75px" }}
-                    />
-                  </Suspense>
+                  <iframe
+                    title="Spotify Web Player"
+                    src={embedUrl}
+                    width="100%"
+                    height={300}
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"
+                    style={{
+                      border: 0,
+                      borderRadius: 8,
+                      marginBottom: "-75px",
+                    }}
+                  />
                 </div>
               );
             }

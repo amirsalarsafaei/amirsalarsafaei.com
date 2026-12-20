@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import copy from "copy-to-clipboard";
@@ -59,6 +59,13 @@ export default function BlogContent({
   initialData: GetBlogResponse;
 }) {
   const [copiedLink, setCopiedLink] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (!initialData || !initialData.blog) {
     return (
@@ -80,12 +87,21 @@ export default function BlogContent({
   const content = blog.content ?? "";
   const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
   const readingTime = Math.max(1, Math.round(wordCount / 220));
+  const safeImageUrl =
+    blog.imageUrl &&
+    (blog.imageUrl.startsWith("/") || /^https?:\/\//i.test(blog.imageUrl))
+      ? blog.imageUrl
+      : undefined;
 
   const handleCopyLink = () => {
     if (typeof window === "undefined") return;
     copy(window.location.href);
     setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedLink(false);
+      copyTimerRef.current = null;
+    }, 1800);
   };
 
   return (
@@ -101,13 +117,15 @@ export default function BlogContent({
 
           <div className={styles.blogMeta}>
             {publishedAt && (
-              <time dateTime={publishedAt.toISOString()}>
-                {dateFormatter.format(publishedAt)}
-              </time>
+              <>
+                <time dateTime={publishedAt.toISOString()}>
+                  {dateFormatter.format(publishedAt)}
+                </time>
+                <span className={styles.metaDivider} aria-hidden>
+                  ·
+                </span>
+              </>
             )}
-            <span className={styles.metaDivider} aria-hidden>
-              ·
-            </span>
             <span>{readingTime} min read</span>
           </div>
 
@@ -119,16 +137,15 @@ export default function BlogContent({
             </div>
           )}
 
-          {blog.imageUrl && (
+          {safeImageUrl && (
             <div className={styles.blogImage}>
               <Image
-                src={blog.imageUrl}
+                src={safeImageUrl}
                 alt={blog.title}
                 width={800}
                 height={400}
                 priority
                 className={styles.image}
-                quality={80}
                 sizes="(max-width: 768px) 100vw, 900px"
                 // Covers are served by the upload host; skip the server-side
                 // optimizer so the browser can load them directly.

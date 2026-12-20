@@ -1,6 +1,7 @@
 "use client";
 
 import { Mesh, MeshStandardMaterial } from "three";
+import { type ThreeElements } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { GLTF } from "three-stdlib";
 
@@ -30,7 +31,7 @@ export type GLTFResult = GLTF & {
   };
 };
 
-export default function Model(props: any) {
+export default function Model(props: ThreeElements["group"]) {
   const { nodes, materials } = useGLTF(
     "/gopher.glb",
     true,

@@ -41,7 +41,7 @@ const Navbar = () => {
   return (
     <nav className="navbar" aria-label="Main navigation">
       <Link href="/" className="brand-link" onClick={() => setIsOpen(false)}>
-        <h1 className="navbar-brand">AmirSalar Safaei;</h1>
+        <span className="navbar-brand">AmirSalar Safaei;</span>
       </Link>
       <button
         type="button"
@@ -99,7 +99,8 @@ const Navbar = () => {
             title="Open command palette (⌘K / Ctrl+K)"
             aria-label="Open command palette"
           >
-            <span>⌘K</span>
+            <span className="palette-label">Search</span>
+            <span className="palette-shortcut">⌘K</span>
           </button>
         </li>
       </ul>

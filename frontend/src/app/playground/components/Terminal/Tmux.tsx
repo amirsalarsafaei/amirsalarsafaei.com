@@ -25,7 +25,8 @@ const QUICK_NOTES = `# amirsalar@laptop — quick guide
   neofetch / help            system vanity & all commands
 
 ## Room Shortcuts (when terminal is unfocused — press Esc)
-  1..7                       Room · Screen · Keys · Gopher · Mesh · Tux · Lab
+  1..8                       Room · Screen · Keys · Gopher · Mesh · Tux · Lab · Arcade
+  /                          focus laptop terminal
   R                          reset camera to establishing view
   ⌘K / Ctrl+K                global command palette anywhere on the site
 

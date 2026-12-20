@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import copy from "copy-to-clipboard";
 import {
@@ -36,7 +36,7 @@ type StationMeta = {
   detail: string;
   action?: {
     label: string;
-    kind: "link" | "snake" | "expand" | "stack" | "reset" | "chaos";
+    kind: "link" | "expand" | "stack" | "reset" | "chaos";
     href?: string;
   };
 };
@@ -46,7 +46,7 @@ const STATION_META: Record<string, StationMeta> = {
     tag: "01 · WORKSPACE",
     title: "Interactive 3D Lab",
     detail:
-      "Next.js 15 · R3F WebGL · Rust Tonic gRPC-Web · Go SSH TUI. Click any prop, press 1–7, or ⌘K.",
+      "Next.js 15 · R3F WebGL · Rust Tonic gRPC-Web · Go SSH TUI. Click any prop, press 1–8, or ⌘K.",
   },
   screen: {
     tag: "02 · TERMINAL",
@@ -91,17 +91,10 @@ const STATION_META: Record<string, StationMeta> = {
   },
   arcade: {
     tag: "08 · ARCADE",
-    title: "Snake Cabinet",
+    title: "3D CRT Snake Cabinet",
     detail:
-      "Kenney CC0 upright cabinet with live attract-mode CRT. Click the machine or press below to play.",
-    action: { label: "Play ./snake", kind: "snake" },
-  },
-  retro: {
-    tag: "09 · RETRO",
-    title: "90s Workstation",
-    detail:
-      "Beige CRT nostalgia sitting beside the arcade cabinet.",
-    action: { label: "Play ./snake", kind: "snake" },
+      "Play Snake live on the 3D CRT screen. Use Arrows or WASD to steer, Space to start, P to pause, Esc to step back.",
+    action: { label: "Exit [Esc]", kind: "reset" },
   },
   custom: {
     tag: "FREE ORBIT",
@@ -119,6 +112,13 @@ function useFps() {
     let frames = 0;
     let lastSample = performance.now();
 
+    const stop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
     const tick = (now: number) => {
       frames += 1;
       const elapsed = now - lastSample;
@@ -131,8 +131,22 @@ function useFps() {
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const sync = () => {
+      if (window.innerWidth <= 960) {
+        stop();
+      } else if (!raf) {
+        frames = 0;
+        lastSample = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    sync();
+    window.addEventListener("resize", sync);
+    return () => {
+      window.removeEventListener("resize", sync);
+      stop();
+    };
   }, []);
 
   return fps;
@@ -150,15 +164,29 @@ export default function PlaygroundHud({
 }: PlaygroundHudProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [sshCopied, setSshCopied] = useState(false);
+  const sshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fps = useFps();
-  const isQuietView = activeView === "screen" || activeView === "keyboard";
+  const isQuietView =
+    activeView === "screen" ||
+    activeView === "keyboard" ||
+    activeView === "arcade";
   const station = STATION_META[activeView] ?? STATION_META.default;
   const palette = STUDIO_THEMES[theme];
+
+  useEffect(() => {
+    return () => {
+      if (sshTimerRef.current) clearTimeout(sshTimerRef.current);
+    };
+  }, []);
 
   const handleCopySsh = () => {
     copy("ssh ssh.amirsalarsafaei.com");
     setSshCopied(true);
-    setTimeout(() => setSshCopied(false), 1800);
+    if (sshTimerRef.current) clearTimeout(sshTimerRef.current);
+    sshTimerRef.current = setTimeout(() => {
+      setSshCopied(false);
+      sshTimerRef.current = null;
+    }, 1800);
   };
 
   return (
@@ -254,16 +282,6 @@ export default function PlaygroundHud({
               <Link href={station.action.href} className="hud-pill">
                 {station.action.label}
               </Link>
-            )}
-            {station.action.kind === "snake" && (
-              <button
-                type="button"
-                className="hud-pill hud-pill--primary"
-                onClick={onOpenSnake}
-              >
-                <FaGamepad aria-hidden />
-                <span>{station.action.label}</span>
-              </button>
             )}
             {station.action.kind === "expand" && (
               <button

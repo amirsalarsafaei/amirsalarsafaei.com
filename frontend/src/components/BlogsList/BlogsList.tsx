@@ -122,7 +122,9 @@ export default function BlogsList({
             className={styles.blogCardLink}
           >
             <article className={styles.blogCard}>
-              {blog.imageUrl ? (
+              {blog.imageUrl &&
+              (blog.imageUrl.startsWith("/") ||
+                /^https?:\/\//i.test(blog.imageUrl)) ? (
                 <div className={styles.blogImage}>
                   <div className={styles.imageOverlay}>
                     <span className={styles.codeLine}>{"</"}</span>
@@ -136,7 +138,6 @@ export default function BlogsList({
                     height={340}
                     className={styles.blogCardImage}
                     loading="lazy"
-                    quality={80}
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 80vw, 840px"
                     // Upload URLs point at the image-server origin (often a
                     // different host/port than the Next server); let the

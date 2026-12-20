@@ -13,24 +13,24 @@ const PROFILE_BIO: &str = r#"Hello! I'm a software engineer and technical team l
 resilient distributed systems, identity & security infrastructure, and
 type-safe, maintainable software.
 
-At **Divar**, I lead the Account team and own Divar's tier-0 identity,
+At **Divar**, I lead the Account team and own its tier-0 identity,
 cellular notification, and PII services serving 100M+ user accounts while
 upholding SRE reliability standards.
 
-## When I'm not coding
+## Outside of work
 
-- Contributing to open source projects (including upstream fixes & bug reports in gRPC/OPA)
+- Contributing to open-source projects (including upstream fixes & bug reports in gRPC/OPA)
 - Exploring systems programming languages and compiler/runtime internals
 - Solving competitive programming problems
 - Reading about distributed systems, security architecture, and networking
 
-I believe in writing clean, maintainable code and building systems that scale
-safely under real-world traffic. My journey started with the Informatics Olympiad
-and continues with deep curiosity about how systems behave down to the wire.
+My journey started with the Informatics Olympiad and evolved into a deep
+curiosity about how systems behave down to the wire—from storage engines
+and TCP packets to service mesh boundaries.
 
 ## Toolbox
 
-> Go · Rust · TypeScript · Python · gRPC · Service Mesh · Kubernetes · PostgreSQL · Distributed Systems"#;
+> Go · Rust · TypeScript · Python · gRPC · Service Mesh · Envoy / OPA · Kubernetes · PostgreSQL · NixOS"#;
 
 const CURRENT_FOCUS: &str = r#"# Current Focus
 
@@ -123,41 +123,42 @@ impl Profile for ProfileServicer {
                 github_url: RESUME_GITHUB_URL.to_string(),
                 sections: vec![
                     section(
-                        "Education",
-                        "[Sharif University of Technology] Tehran, Iran\n\
-                         B.Sc. in Computer Science (2020 - 2025)\n\
-                         GPA: 17.9/20",
-                    ),
-                    section(
-                        "Research Interests",
-                        "• Distributed Systems & High-Availability Architecture\n\
-                         • Network & Application Security (Auth, Service Mesh, Zero-Trust)\n\
-                         • Databases & Operating Systems\n\
-                         • Software Engineering & Type-Safe Systems",
-                    ),
-                    section(
                         "Work Experience",
-                        "[Divar] Technical Team Lead, Account Team (Promoted from Junior → Senior SWE | April 2023 - Current)\n\
+                        "[Divar] Technical Team Lead, Account Team (Aug 2026 – Present) · Junior → Senior SWE (April 2023 – Present)\n\
                          Iran's largest classifieds & tech platform\n\n\
-                         • Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS) notification, and PII services (100M+ user accounts; 50M+ daily requests at <250ms p99.9), upholding SRE reliability standards\n\
-                         • Identified risks in Divar's legacy custom authentication stack, took ownership of the rewrite, and delivered a zero-downtime migration to an open-source identity platform—developed and integrated an Envoy plugin for dual-auth coexistence and emergency rollback while maintaining full feature parity across both stacks and planning phased wind-down around the mobile client update window\n\
-                         • Hardened web session security by moving access/refresh tokens to HttpOnly cookies and migrating all client tokens to client-based refresh, mitigating account takeover via XSS\n\
-                         • Designed Server-Driven UI (SDUI) authentication pages for flexible login methods and flows; led SSR token refresh architecture with splash-screen handling and client-side implementation for the new authentication service\n\
-                         • Designed and implemented an automated health-checking and failover system for SMS providers driven by real-time login success rates\n\
-                         • Built and deployed a production Passkey (WebAuthn/FIDO2) authentication experiment at Divar and diagnosed the root causes behind user login conversion drops\n\
-                         • Owned Divar's PII services and designed in-mesh user-identity authentication across all services in Divar's service mesh, enforcing authenticated access boundaries at the mesh layer\n\
-                         • Designed a degraded authentication mode to handle database failures; investigated and benchmarked CockroachDB for infrastructure evaluation\n\
-                         • Root-caused production latency spikes: diagnosed database storage bottlenecks, correlated response-time and DB latency peaks with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing TCP_NODELAY on Android (Square Wire) interacting with grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618)\n\
-                         • System owner on Open-Platform: contributed to API design and implementation across Open-Platform and related services, and owned its developer experience and documentation (Kenar Docs)\n\
-                         • Improved API gateway latency using Open Policy Agent (OPA)\n  \
-                           - Reduced latency from 200ms to <5ms at the 99.9th percentile\n  \
-                           - Applied policy code generation and contributed to the OPA Envoy plugin\n\
-                         • Designed & implemented a distributed gRPC rate-limiting system\n\
-                         • Developed a custom RFC-compliant OAuth server\n\n\
+                         • Leadership & Scale: Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS) notification, and PII services (100M+ user accounts; 50M+ daily requests at <250ms p99.9), upholding SRE reliability standards across critical login paths.\n\
+                         • Zero-Downtime Auth Migration: Identified risks in Divar's legacy auth stack, owned the rewrite, and delivered a zero-downtime migration to an open-source identity platform—built an Envoy plugin for dual-auth coexistence and emergency rollback while preserving parity through phased mobile wind-down.\n\
+                         • Mesh & Session Security: Architected in-mesh user-identity authentication across all services in Divar's service mesh (including PII consumers), enforcing mesh-layer access boundaries; moved web access/refresh tokens to HttpOnly cookies with client-based refresh to prevent account takeover via XSS.\n\
+                         • Login UX & Passkeys: Designed Server-Driven UI (SDUI) auth flows for pluggable login methods, architected SSR token refresh with splash-screen handling, and led client-side rollout; deployed a production Passkey (WebAuthn/FIDO2) experiment and root-caused login conversion drops.\n\
+                         • Availability & Failover: Built automated SMS provider health-checking and failover driven by real-time login success rates; designed degraded auth mode to sustain availability during DB outages and benchmarked CockroachDB.\n\
+                         • Latency Debugging: Root-caused production latency spikes across storage, network, and RPC layers—diagnosed DB storage bottlenecks, correlated response/DB spikes with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing TCP_NODELAY on Android (Square Wire) hitting grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618).\n\
+                         • Open-Platform & API Gateway: System owner on Open-Platform (API design, DX, Kenar Docs); cut API gateway p99.9 latency from 200ms to <5ms via OPA policy code generation—contributed to the OPA Envoy plugin (v0.69.0) and reported an OPA compiler inlining bug (github.com/open-policy-agent/opa/issues/6909).\n\
+                         • Core Platform Services: Built protobuf-annotated distributed gRPC rate limiting and an RFC-compliant OAuth 2.0 server.\n\n\
                          [CafeBazaar] Software Engineer (July 2022 – April 2023)\n\n\
                          • Built a multi-tenant e-commerce platform with Django-Tenants\n\
                          • Integrated Auto-TLS certificate provisioning via Caddy\n\
                          • Optimized PostgreSQL schema creation and tenant provisioning",
+                    ),
+                    section(
+                        "Education",
+                        "[Sharif University of Technology] Tehran, Iran\n\
+                         B.Sc. in Computer Science (2020 – 2025)\n\
+                         GPA: 17.9/20",
+                    ),
+                    section(
+                        "Projects",
+                        "[Lock-Free Concurrency Research — UBC (Remote)]\n\
+                         • Researched and implemented lock-free synchronization primitives and concurrent data structures & algorithms in C++\n\n\
+                         [3D Terminal Portfolio & SSH TUI]\n\
+                         • Interactive 3D workspace with Three.js & custom POSIX-ish browser shell\n\
+                         • Live Bubble Tea TUI served over SSH & WebSocket (ssh.amirsalarsafaei.com)\n\
+                         • Full-stack Rust/Tonic gRPC backend + Next.js frontend\n\n\
+                         [SQLC PGX Monitoring (90+ GitHub Stars)]\n\
+                         • Go pgx & sqlc observability library with OpenTelemetry metrics/traces, connection-pool monitoring, and slog integration (github.com/amirsalarsafaei/sqlc-pgx-monitoring)\n\n\
+                         [Raspberry AI Assistant]\n\
+                         • Implemented Silero VAD & facial recognition\n\
+                         • Integrated Neo4j knowledge graph\n\
+                         • Used Gemini & Whisper for conversation",
                     ),
                     section(
                         "Awards",
@@ -169,10 +170,26 @@ impl Profile for ProfileServicer {
                            - Focus: combinatorics, graph theory, automata theory, algorithms",
                     ),
                     section(
+                        "Competitions",
+                        "• LLM Hackathon 2024 – First Place\n  \
+                           - Quantized Falcon model for low-end systems\n  \
+                           - Achieved 7GB memory usage without GPU\n\n\
+                         • AI Cup 2023 – Second Place\n  \
+                           - Multi-agent RISK-like game\n  \
+                           - Graph & heuristic algorithms\n\n\
+                         • Torob Data Challenge 2023 – First Place\n  \
+                           - Learning to Rank implementation\n  \
+                           - NDCG score: 0.83\n  \
+                           - Used: XGBoost, BM25, text processing\n\n\
+                         • Optimizer 2022 – First Place\n  \
+                           - Multi-Manifold Clustering\n  \
+                           - Custom DBSCAN extension",
+                    ),
+                    section(
                         "Teaching & Volunteering",
-                        "[Teaching Assistant] Fall 2021 - Current\n\
+                        "[Teaching Assistant] Fall 2021 – Fall 2024\n\
                          • Basic Programming (Fall 2021)\n\
-                         • Principal of Computer Systems (Fall 2022)\n\
+                         • Principles of Computer Systems (Fall 2022)\n\
                          • Advanced Programming (Winter 2023)\n\
                          • Probability Theory (Winter 2023)\n\
                          • Operating Systems (Fall 2024)\n\n\
@@ -183,37 +200,6 @@ impl Profile for ProfileServicer {
                            - Topics: shortest paths, SCC, DSU, MST, LCA, 2-SAT",
                     ),
                     section(
-                        "Projects",
-                        "[Lock-Free Concurrency Research — UBC (Remote)]\n\
-                         • Researched and implemented lock-free synchronization primitives and concurrent data structures & algorithms in C++\n\n\
-                         [3D Terminal Portfolio & SSH TUI]\n\
-                         • Interactive 3D workspace with Three.js & custom POSIX-ish browser shell\n\
-                         • Live Bubble Tea TUI served over SSH & WebSocket (ssh.amirsalarsafaei.com)\n\
-                         • Full-stack Rust/Tonic gRPC backend + Next.js frontend\n\n\
-                         [SQLC PGX Monitoring (90+ GitHub Stars)]\n\
-                         • Go pgx & sqlc observability library with OpenTelemetry metrics/traces, connection-pool monitoring, and slog integration\n\n\
-                         [Raspberry AI Assistant]\n\
-                         • Implemented Silero VAD & facial recognition\n\
-                         • Integrated Neo4j knowledge graph\n\
-                         • Used Gemini & Whisper for conversation",
-                    ),
-                    section(
-                        "Competitions",
-                        "• LLM Hackathon 2024 - First Place\n  \
-                           - Quantized Falcon model for low-end systems\n  \
-                           - Achieved 7GB memory usage without GPU\n\n\
-                         • AI Cup 2023 - Second Place\n  \
-                           - Multi-agent RISK-like game\n  \
-                           - Graph & heuristic algorithms\n\n\
-                         • Torob Data Challenge 2023 - First Place\n  \
-                           - Learning to Rank implementation\n  \
-                           - NDCG score: 0.83\n  \
-                           - Used: XGBoost, BM25, text processing\n\n\
-                         • Optimizer2022 - First Place\n  \
-                           - Multi-Manifold Clustering\n  \
-                           - Custom DBSCAN extension",
-                    ),
-                    section(
                         "Skills",
                         "[Languages]\n\
                          • Go • Rust • Python • TypeScript • JavaScript • Java • C++ • SQL\n\n\
@@ -222,10 +208,17 @@ impl Profile for ProfileServicer {
                          • OPA / Envoy • OpenTelemetry • Kubernetes • Docker • PostgreSQL • Redis • RabbitMQ • Linux / NixOS",
                     ),
                     section(
+                        "Research Interests",
+                        "• Distributed Systems & High-Availability Architecture\n\
+                         • Network & Application Security (Auth, Service Mesh, Zero-Trust)\n\
+                         • Databases & Operating Systems\n\
+                         • Software Engineering & Type-Safe Systems",
+                    ),
+                    section(
                         "Hobbies",
                         "• Linux Enthusiast\n  \
                            - NixOS on M2 MacBook via Asahi\n  \
-                           - Custom DE: Hyprland & Waybar\n\
+                           - Wayland setup: Hyprland & Waybar\n\
                          • Neovim Power User\n  \
                            - Custom IDE configuration",
                     ),

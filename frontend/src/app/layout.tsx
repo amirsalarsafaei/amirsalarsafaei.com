@@ -47,8 +47,8 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Amirsalar Safaei | Software Engineer",
-    template: "%s | Amirsalar Safaei",
+    default: "AmirSalar Safaei | Software Engineer",
+    template: "%s | AmirSalar Safaei",
   },
   description:
     "Software engineer passionate about high-performance systems and programming languages. Crafting innovative solutions with Rust, Go, TS and Python. Sharing insights through technical blogs and interactive experiences.",
@@ -66,27 +66,27 @@ export const metadata: Metadata = {
     "Tech Writing",
     "Engineering Blog",
   ],
-  creator: "Amirsalar Safaei Ghaderi",
+  creator: "AmirSalar Safaei Ghaderi",
   openGraph: {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    title: "Amirsalar Safaei | Software Engineer",
+    title: "AmirSalar Safaei | Software Engineer",
     description:
       "Building high-performance systems and software with Rust, Go, and modern web technologies",
-    siteName: "Amirsalar Safaei Portfolio",
+    siteName: "AmirSalar Safaei Portfolio",
     images: [
       {
         url: "/blog-1.png",
         width: 1024,
         height: 576,
-        alt: "Amirsalar Safaei Portfolio",
+        alt: "AmirSalar Safaei Portfolio",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Amirsalar Safaei | Software Engineer",
+    title: "AmirSalar Safaei | Software Engineer",
     description:
       "Building high-performance systems and software with Rust, Go, and modern web technologies",
     images: ["/blog-1.png"],
@@ -131,8 +131,8 @@ export default function RootLayout({
             <CommandPalette />
           </GrpcProvider>
         </QueryProvider>
+        <GoogleAnalytics gaId="G-QZ0BJG7GNY" />
       </body>
-      <GoogleAnalytics gaId="G-QZ0BJG7GNY" />
     </html>
   );
 }

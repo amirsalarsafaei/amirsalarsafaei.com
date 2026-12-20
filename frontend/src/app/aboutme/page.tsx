@@ -94,24 +94,24 @@ const FALLBACK_PROFILE = create(GetProfileResponseSchema, {
 resilient distributed systems, identity & security infrastructure, and
 type-safe, maintainable software.
 
-At **Divar**, I lead the Account team and own Divar's tier-0 identity,
+At **Divar**, I lead the Account team and own its tier-0 identity,
 cellular notification, and PII services serving 100M+ user accounts while
 upholding SRE reliability standards.
 
-## When I'm not coding
+## Outside of work
 
-- Contributing to open source projects (including upstream fixes & bug reports in gRPC/OPA)
+- Contributing to open-source projects (including upstream fixes & bug reports in gRPC/OPA)
 - Exploring systems programming languages and compiler/runtime internals
 - Solving competitive programming problems
 - Reading about distributed systems, security architecture, and networking
 
-I believe in writing clean, maintainable code and building systems that scale
-safely under real-world traffic. My journey started with the Informatics Olympiad
-and continues with deep curiosity about how systems behave down to the wire.
+My journey started with the Informatics Olympiad and evolved into a deep
+curiosity about how systems behave down to the wire—from storage engines
+and TCP packets to service mesh boundaries.
 
 ## Toolbox
 
-> Go · Rust · TypeScript · Python · gRPC · Service Mesh · Kubernetes · PostgreSQL · Distributed Systems`,
+> Go · Rust · TypeScript · Python · gRPC · Service Mesh · Envoy / OPA · Kubernetes · PostgreSQL · NixOS`,
   currentFocus: `# Current Focus
 
 ## At Work (Divar)
@@ -145,38 +145,18 @@ and continues with deep curiosity about how systems behave down to the wire.
     githubUrl: "https://github.com/amirsalarsafaei",
     sections: [
       {
-        heading: "Education",
-        body: `[Sharif University of Technology] Tehran, Iran
-B.Sc. in Computer Science (2020 - 2025)
-GPA: 17.9/20`,
-      },
-      {
-        heading: "Research Interests",
-        body: `• Distributed Systems & High-Availability Architecture
-• Network & Application Security (Auth, Service Mesh, Zero-Trust)
-• Databases & Operating Systems
-• Software Engineering & Type-Safe Systems`,
-      },
-      {
         heading: "Work Experience",
-        body: `[Divar] Technical Team Lead, Account Team (Promoted from Junior → Senior SWE | April 2023 - Current)
+        body: `[Divar] Technical Team Lead, Account Team (Aug 2026 – Present) · Junior → Senior SWE (April 2023 – Present)
 Iran's largest classifieds & tech platform
 
-• Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS) notification, and PII services (100M+ user accounts; 50M+ daily requests at <250ms p99.9), upholding SRE reliability standards
-• Identified risks in Divar's legacy custom authentication stack, took ownership of the rewrite, and delivered a zero-downtime migration to an open-source identity platform—developed and integrated an Envoy plugin for dual-auth coexistence and emergency rollback while maintaining full feature parity across both stacks and planning phased wind-down around the mobile client update window
-• Hardened web session security by moving access/refresh tokens to HttpOnly cookies and migrating all client tokens to client-based refresh, mitigating account takeover via XSS
-• Designed Server-Driven UI (SDUI) authentication pages for flexible login methods and flows; led SSR token refresh architecture with splash-screen handling and client-side implementation for the new authentication service
-• Designed and implemented an automated health-checking and failover system for SMS providers driven by real-time login success rates
-• Built and deployed a production Passkey (WebAuthn/FIDO2) authentication experiment at Divar and diagnosed the root causes behind user login conversion drops
-• Owned Divar's PII services and designed in-mesh user-identity authentication across all services in Divar's service mesh, enforcing authenticated access boundaries at the mesh layer
-• Designed a degraded authentication mode to handle database failures; investigated and benchmarked CockroachDB for infrastructure evaluation
-• Root-caused production latency spikes: diagnosed database storage bottlenecks, correlated response-time and DB latency peaks with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing TCP_NODELAY on Android (Square Wire) interacting with grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618)
-• System owner on Open-Platform: contributed to API design and implementation across Open-Platform and related services, and owned its developer experience and documentation (Kenar Docs)
-• Improved API gateway latency using Open Policy Agent (OPA)
-  - Reduced latency from 200ms to <5ms at the 99.9th percentile
-  - Applied policy code generation and contributed to the OPA Envoy plugin
-• Designed & implemented a distributed gRPC rate-limiting system
-• Developed a custom RFC-compliant OAuth server
+• Leadership & Scale: Lead a team of 3 engineers owning Divar's tier-0 identity, cellular (SMS) notification, and PII services (100M+ user accounts; 50M+ daily requests at <250ms p99.9), upholding SRE reliability standards across critical login paths.
+• Zero-Downtime Auth Migration: Identified risks in Divar's legacy auth stack, owned the rewrite, and delivered a zero-downtime migration to an open-source identity platform—built an Envoy plugin for dual-auth coexistence and emergency rollback while preserving parity through phased mobile wind-down.
+• Mesh & Session Security: Architected in-mesh user-identity authentication across all services in Divar's service mesh (including PII consumers), enforcing mesh-layer access boundaries; moved web access/refresh tokens to HttpOnly cookies with client-based refresh to prevent account takeover via XSS.
+• Login UX & Passkeys: Designed Server-Driven UI (SDUI) auth flows for pluggable login methods, architected SSR token refresh with splash-screen handling, and led client-side rollout; deployed a production Passkey (WebAuthn/FIDO2) experiment and root-caused login conversion drops.
+• Availability & Failover: Built automated SMS provider health-checking and failover driven by real-time login success rates; designed degraded auth mode to sustain availability during DB outages and benchmarked CockroachDB.
+• Latency Debugging: Root-caused production latency spikes across storage, network, and RPC layers—diagnosed DB storage bottlenecks, correlated response/DB spikes with inter-datacenter link metrics to uncover an active link benchmark missed by the datacenter team, and found missing TCP_NODELAY on Android (Square Wire) hitting grpc-go END_STREAM flushing (github.com/grpc/grpc-go/issues/9618).
+• Open-Platform & API Gateway: System owner on Open-Platform (API design, DX, Kenar Docs); cut API gateway p99.9 latency from 200ms to <5ms via OPA policy code generation—contributed to the OPA Envoy plugin (v0.69.0) and reported an OPA compiler inlining bug (github.com/open-policy-agent/opa/issues/6909).
+• Core Platform Services: Built protobuf-annotated distributed gRPC rate limiting and an RFC-compliant OAuth 2.0 server.
 
 [CafeBazaar] Software Engineer (July 2022 – April 2023)
 
@@ -185,28 +165,10 @@ Iran's largest classifieds & tech platform
 • Optimized PostgreSQL schema creation and tenant provisioning`,
       },
       {
-        heading: "Awards",
-        body: `• Divar Bug Bounty Champion (divar.ir/page/bug-bounty)
-  - Achieved Champion rank despite employee submissions counting at 20–30% weight
-  - Discovered multiple RCEs, network policy holes, and IDORs
-• National University Entrance Exam: Rank 466/155k (2020)
-• Iran National Olympiad in Informatics: Silver Medal (2019)
-  - Focus: combinatorics, graph theory, automata theory, algorithms`,
-      },
-      {
-        heading: "Teaching & Volunteering",
-        body: `[Teaching Assistant] Fall 2021 - Current
-• Basic Programming (Fall 2021)
-• Principal of Computer Systems (Fall 2022)
-• Advanced Programming (Winter 2023)
-• Probability Theory (Winter 2023)
-• Operating Systems (Fall 2024)
-
-[Other Activities]
-• IOI Exam Grader (2021)
-• IOI Tutor (Aug 2020 – Jul 2022)
-  - Taught algorithms & graph theory
-  - Topics: shortest paths, SCC, DSU, MST, LCA, 2-SAT`,
+        heading: "Education",
+        body: `[Sharif University of Technology] Tehran, Iran
+B.Sc. in Computer Science (2020 – 2025)
+GPA: 17.9/20`,
       },
       {
         heading: "Projects",
@@ -219,7 +181,7 @@ Iran's largest classifieds & tech platform
 • Full-stack Rust/Tonic gRPC backend + Next.js frontend
 
 [SQLC PGX Monitoring (90+ GitHub Stars)]
-• Go pgx & sqlc observability library with OpenTelemetry metrics/traces, connection-pool monitoring, and slog integration
+• Go pgx & sqlc observability library with OpenTelemetry metrics/traces, connection-pool monitoring, and slog integration (github.com/amirsalarsafaei/sqlc-pgx-monitoring)
 
 [Raspberry AI Assistant]
 • Implemented Silero VAD & facial recognition
@@ -227,23 +189,47 @@ Iran's largest classifieds & tech platform
 • Used Gemini & Whisper for conversation`,
       },
       {
+        heading: "Awards",
+        body: `• Divar Bug Bounty Champion (divar.ir/page/bug-bounty)
+  - Achieved Champion rank despite employee submissions counting at 20–30% weight
+  - Discovered multiple RCEs, network policy holes, and IDORs
+• National University Entrance Exam: Rank 466/155k (2020)
+• Iran National Olympiad in Informatics: Silver Medal (2019)
+  - Focus: combinatorics, graph theory, automata theory, algorithms`,
+      },
+      {
         heading: "Competitions",
-        body: `• LLM Hackathon 2024 - First Place
+        body: `• LLM Hackathon 2024 – First Place
   - Quantized Falcon model for low-end systems
   - Achieved 7GB memory usage without GPU
 
-• AI Cup 2023 - Second Place
+• AI Cup 2023 – Second Place
   - Multi-agent RISK-like game
   - Graph & heuristic algorithms
 
-• Torob Data Challenge 2023 - First Place
+• Torob Data Challenge 2023 – First Place
   - Learning to Rank implementation
   - NDCG score: 0.83
   - Used: XGBoost, BM25, text processing
 
-• Optimizer2022 - First Place
+• Optimizer 2022 – First Place
   - Multi-Manifold Clustering
   - Custom DBSCAN extension`,
+      },
+      {
+        heading: "Teaching & Volunteering",
+        body: `[Teaching Assistant] Fall 2021 – Fall 2024
+• Basic Programming (Fall 2021)
+• Principles of Computer Systems (Fall 2022)
+• Advanced Programming (Winter 2023)
+• Probability Theory (Winter 2023)
+• Operating Systems (Fall 2024)
+
+[Other Activities]
+• IOI Exam Grader (2021)
+• IOI Tutor (Aug 2020 – Jul 2022)
+  - Taught algorithms & graph theory
+  - Topics: shortest paths, SCC, DSU, MST, LCA, 2-SAT`,
       },
       {
         heading: "Skills",
@@ -255,10 +241,17 @@ Iran's largest classifieds & tech platform
 • OPA / Envoy • OpenTelemetry • Kubernetes • Docker • PostgreSQL • Redis • RabbitMQ • Linux / NixOS`,
       },
       {
+        heading: "Research Interests",
+        body: `• Distributed Systems & High-Availability Architecture
+• Network & Application Security (Auth, Service Mesh, Zero-Trust)
+• Databases & Operating Systems
+• Software Engineering & Type-Safe Systems`,
+      },
+      {
         heading: "Hobbies",
         body: `• Linux Enthusiast
   - NixOS on M2 MacBook via Asahi
-  - Custom DE: Hyprland & Waybar
+  - Wayland setup: Hyprland & Waybar
 • Neovim Power User
   - Custom IDE configuration`,
       },
@@ -391,6 +384,32 @@ function TerminalMarkdown({ text }: { text: string }) {
   );
 }
 
+const RESUME_URL_RE =
+  /((?:https?:\/\/)?(?:github\.com|divar\.ir)\/[A-Za-z0-9._~:/?#[\]@!$&'*+=-]*[A-Za-z0-9/_#-])/g;
+
+const RESUME_LEAD_IN_RE = /^([A-Z][^:(•]{1,40}):\s+(.+)$/;
+
+function renderResumeText(text: string) {
+  const parts = text.split(RESUME_URL_RE);
+  return parts.map((part, idx) => {
+    if (idx % 2 === 1) {
+      const href = part.startsWith("http") ? part : `https://${part}`;
+      return (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.resumeLink}
+        >
+          {part}
+        </a>
+      );
+    }
+    return part;
+  });
+}
+
 // Parses preformatted ResumeSection bodies (from backend/src/profile.rs) into
 // structured headings, bullets, and nested items without changing the proto.
 function ResumeSectionBody({ body }: { body: string }) {
@@ -410,18 +429,35 @@ function ResumeSectionBody({ body }: { body: string }) {
           return (
             <div key={idx} className={styles.resumeEntryHeader}>
               <span className={styles.resumeEntryBadge}>{badge}</span>
-              {rest && <span className={styles.resumeEntryMeta}>{rest}</span>}
+              {rest && (
+                <span className={styles.resumeEntryMeta}>
+                  {renderResumeText(rest)}
+                </span>
+              )}
             </div>
           );
         }
 
         if (trimmed.startsWith("• ")) {
+          const content = trimmed.slice(2);
+          const leadInMatch = RESUME_LEAD_IN_RE.exec(content);
           return (
             <div key={idx} className={styles.resumeBullet}>
               <span className={styles.resumeBulletMark} aria-hidden>
                 ▸
               </span>
-              <span>{trimmed.slice(2)}</span>
+              <span>
+                {leadInMatch ? (
+                  <>
+                    <strong className={styles.resumeLeadIn}>
+                      {leadInMatch[1]}:
+                    </strong>{" "}
+                    {renderResumeText(leadInMatch[2])}
+                  </>
+                ) : (
+                  renderResumeText(content)
+                )}
+              </span>
             </div>
           );
         }
@@ -432,14 +468,14 @@ function ResumeSectionBody({ body }: { body: string }) {
               <span className={styles.resumeSubMark} aria-hidden>
                 –
               </span>
-              <span>{trimmed.replace(/^-\s+/, "")}</span>
+              <span>{renderResumeText(trimmed.replace(/^-\s+/, ""))}</span>
             </div>
           );
         }
 
         return (
           <div key={idx} className={styles.resumeTextLine}>
-            {trimmed}
+            {renderResumeText(trimmed)}
           </div>
         );
       })}

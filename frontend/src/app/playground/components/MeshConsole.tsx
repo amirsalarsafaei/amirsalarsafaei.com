@@ -310,6 +310,7 @@ export default function MeshConsole({
   const packetMatRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const [btnHovered, setBtnHovered] = useState(false);
+  const btnHoveredRef = useRef(false);
   const chassisHovered = useRef(false);
 
   const colorPrimary = useMemo(() => new THREE.Color(palette.primary), [palette.primary]);
@@ -328,6 +329,10 @@ export default function MeshConsole({
     return () => {
       if (chassisHovered.current) {
         chassisHovered.current = false;
+        popPointerCursor();
+      }
+      if (btnHoveredRef.current) {
+        btnHoveredRef.current = false;
         popPointerCursor();
       }
     };
@@ -491,10 +496,18 @@ export default function MeshConsole({
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation();
           setBtnHovered(true);
+          if (!btnHoveredRef.current) {
+            btnHoveredRef.current = true;
+            pushPointerCursor();
+          }
         }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation();
           setBtnHovered(false);
+          if (btnHoveredRef.current) {
+            btnHoveredRef.current = false;
+            popPointerCursor();
+          }
         }}
         onPointerDown={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation();

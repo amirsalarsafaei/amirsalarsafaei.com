@@ -313,7 +313,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 100000000;
-  width: min(96vw, 960px);
+  width: min(96vw, 1040px);
   font-family: $code-font;
 }
 
@@ -442,6 +442,10 @@
     .lab-icon {
       color: #4fc3f7;
     }
+
+    .arcade-icon {
+      color: #ffcc66;
+    }
   }
 }
 
@@ -526,6 +530,106 @@
   }
 }
 
+// ── 3D Arcade Control Strip ─────────────────────────────────────────────────
+
+.arcade-bar {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100000001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  font-family: $code-font;
+  font-size: 12px;
+  color: $text-bright;
+  background: rgba($card-bg, 0.86);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba($accent-color, 0.34);
+  border-radius: 11px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    0 0 24px rgba($accent-color, 0.12);
+  animation: arcadeBarRise 0.25s ease both;
+}
+
+.arcade-bar__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.arcade-bar__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffcc66;
+  font-weight: $font-weight-semibold;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.arcade-bar__stat {
+  color: $text-color;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    color: $highlight-color;
+    font-weight: $font-weight-semibold;
+  }
+
+  &--best b {
+    color: #ffcc66;
+  }
+}
+
+.arcade-bar__keys {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba($secondary-color, 0.08);
+  border: 1px solid rgba($secondary-color, 0.2);
+  color: $text-color;
+  font-size: 11px;
+}
+
+.arcade-bar__dpad {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.arcade-bar__dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba($secondary-color, 0.28);
+  background: rgba($secondary-color, 0.1);
+  color: $text-bright;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:active {
+    background: rgba($accent-color, 0.28);
+    border-color: $highlight-color;
+  }
+}
+
+.arcade-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 // ── 2D Expanded Terminal Overlay ────────────────────────────────────────────
 
 .expanded-terminal-overlay {
@@ -580,12 +684,60 @@
     bottom: 12px;
   }
 
-  .controls-ssh code {
+  .controls-ssh {
+    flex: 0 0 auto;
+
+    code {
+      display: none;
+    }
+  }
+
+  .controls-views {
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+    flex: 1 1 auto;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    button {
+      flex: 0 0 auto;
+
+      .cam-label {
+        display: none;
+      }
+    }
+  }
+
+  .arcade-bar {
+    bottom: 66px;
+    width: min(96vw, 440px);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px 9px;
+  }
+
+  .arcade-bar__keys {
     display: none;
   }
 
-  .controls-views button .cam-label {
-    display: none;
+  .arcade-bar__dpad {
+    display: inline-flex;
+  }
+}
+
+@keyframes arcadeBarRise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }
 

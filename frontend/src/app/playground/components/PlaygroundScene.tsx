@@ -20,14 +20,26 @@ import Loading from "./Loading";
 import "./PlaygroundScene.scss";
 import Screen from "./Screen";
 import MeshConsole from "./MeshConsole";
-import ArcadeCabinet from "./ArcadeCabinet";
+import ArcadeCabinet, {
+  type ArcadeControlAction,
+  type ArcadeHudState,
+} from "./ArcadeCabinet";
 import RoomStructure from "./RoomStructure";
 import RoomProps from "./RoomProps";
 import StudioEnvironment from "./StudioEnvironment";
 import PlaygroundHud from "./PlaygroundHud";
 import Tmux from "./Terminal/Tmux";
-import SnakeGame from "../games/SnakeGame";
 import { GameStatsProvider } from "../games/GameStats";
+import {
+  FaChevronDown,
+  FaChevronLeft,
+  FaChevronRight,
+  FaChevronUp,
+  FaGamepad,
+  FaPause,
+  FaPlay,
+  FaTimes,
+} from "react-icons/fa";
 import {
   emitLaptopFocus,
   emitMeshChaos,
@@ -58,13 +70,15 @@ const CAM_PAD = 6;
 
 type Vec3 = [number, number, number];
 
-const mobilePosition: Vec3 = [0, 16, 42];
+const mobilePosition: Vec3 = [0, 16, 44];
 const mobileTarget: Vec3 = [0, 5.2, -4.5];
-const desktopPosition: Vec3 = [0, 12.5, 24.5];
+const desktopPosition: Vec3 = [0, 12.5, 26.2];
 const desktopTarget: Vec3 = [0, 5.2, -4.5];
 
 const useIsMobile = () => {
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth <= 768,
+  );
 
   useEffect(() => {
     const checkMobile = () => {
@@ -99,7 +113,7 @@ function getPresetPose(
     case "gopher":
       return {
         position: [-3.2, 6.2, 10.6],
-        target: [-11.5, 3.8, -5.2],
+        target: [-11.2, 3.8, -5.2],
       };
     case "mesh":
       return {
@@ -117,15 +131,10 @@ function getPresetPose(
         target: [44.5, 6.5, -51.5],
       };
     case "arcade":
-      return {
-        position: [-13.4, 6.4, -3.6],
-        target: [-20.5, 5.4, -14.5],
-      };
-    case "retro":
-      return {
-        position: [-19.5, 8.5, -20.5],
-        target: [-31.0, 5.2, -34.0],
-      };
+      // Dead-on perpendicular to the 3D arcade CRT screen.
+      return isMobile
+        ? { position: [-11.28, 8.91, 5.95], target: [-16.11, 6.25, -3.8] }
+        : { position: [-12.57, 8.3, 3.34], target: [-16.11, 6.35, -3.8] };
     default:
       return isMobile
         ? { position: mobilePosition, target: mobileTarget }
@@ -218,7 +227,7 @@ function WorkspaceMat({ accent }: { accent: string }) {
   return (
     <group position={[0, 0.03, -4.2]}>
       <mesh receiveShadow>
-        <boxGeometry args={[32, 0.06, 21]} />
+        <boxGeometry args={[42, 0.06, 21]} />
         <meshStandardMaterial
           color="#0e1714"
           roughness={0.88}
@@ -226,11 +235,11 @@ function WorkspaceMat({ accent }: { accent: string }) {
         />
       </mesh>
       <mesh position={[0, 0.035, 10.52]}>
-        <boxGeometry args={[32.12, 0.03, 0.08]} />
+        <boxGeometry args={[42.12, 0.03, 0.08]} />
         <meshBasicMaterial color={accent} transparent opacity={0.4} />
       </mesh>
       <mesh position={[0, 0.035, -10.52]}>
-        <boxGeometry args={[32.12, 0.03, 0.08]} />
+        <boxGeometry args={[42.12, 0.03, 0.08]} />
         <meshBasicMaterial color={accent} transparent opacity={0.26} />
       </mesh>
     </group>
@@ -445,7 +454,6 @@ const HOTKEY_VIEWS: Record<string, PlaygroundViewId> = {
   "6": "tux",
   "7": "homelab",
   "8": "arcade",
-  "9": "retro",
   "0": "default",
 };
 
@@ -459,7 +467,18 @@ function PlaygroundContent() {
   const [laptopPowered, setLaptopPowered] = useState(true);
   const [soundOn, setSoundOn] = useState(false);
   const [theme, setTheme] = useState<StudioThemeId>(() => getStudioTheme());
-  const [snakeOpen, setSnakeOpen] = useState(false);
+  const [arcadeActive, setArcadeActive] = useState(false);
+  const [arcadeHud, setArcadeHud] = useState<ArcadeHudState>({
+    phase: "attract",
+    score: 0,
+    best: 0,
+    newBest: false,
+  });
+  const [arcadeSignal, setArcadeSignal] = useState<{
+    action: ArcadeControlAction;
+    nonce: number;
+  } | null>(null);
+  const arcadeSignalNonceRef = useRef(0);
   const [terminalExpanded, setTerminalExpanded] = useState(false);
 
   const palette = STUDIO_THEMES[theme];
@@ -467,13 +486,42 @@ function PlaygroundContent() {
   const handleViewChange = useCallback((view: PlaygroundViewId) => {
     setActiveView(view);
     setViewRequest((prev) => ({ view, nonce: prev.nonce + 1 }));
-    if (view !== "screen" && view !== "keyboard") {
+    if (view === "arcade") {
       emitLaptopFocus(false);
+      setTerminalExpanded(false);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      setArcadeActive(true);
+    } else {
+      setArcadeActive(false);
+      setArcadeSignal(null);
+      if (view !== "screen" && view !== "keyboard") {
+        emitLaptopFocus(false);
+      }
     }
+  }, []);
+
+  const enterArcade = useCallback(() => {
+    handleViewChange("arcade");
+  }, [handleViewChange]);
+
+  const exitArcade = useCallback(() => {
+    handleViewChange("default");
+  }, [handleViewChange]);
+
+  const sendArcadeControl = useCallback((action: ArcadeControlAction) => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    arcadeSignalNonceRef.current += 1;
+    setArcadeSignal({ action, nonce: arcadeSignalNonceRef.current });
   }, []);
 
   const handleUserOrbit = useCallback(() => {
     setActiveView((current) => (current === "custom" ? current : "custom"));
+    setArcadeActive(false);
+    setArcadeSignal(null);
     emitLaptopFocus(false);
   }, []);
 
@@ -510,15 +558,13 @@ function PlaygroundContent() {
     () =>
       onOpenGame((game) => {
         if (game === "snake") {
-          emitLaptopFocus(false);
-          setTerminalExpanded(false);
-          setSnakeOpen(true);
+          enterArcade();
         }
       }),
-    [],
+    [enterArcade],
   );
 
-  // Room keyboard shortcuts (only active when terminal & modals are not focused).
+  // Room keyboard shortcuts (only active when terminal, arcade & modals are not focused).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (terminalExpanded) {
@@ -528,7 +574,7 @@ function PlaygroundContent() {
         }
         return;
       }
-      if (snakeOpen) return;
+      if (arcadeActive) return;
       if (
         event.metaKey ||
         event.ctrlKey ||
@@ -560,7 +606,7 @@ function PlaygroundContent() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleViewChange, snakeOpen, terminalExpanded]);
+  }, [handleViewChange, arcadeActive, terminalExpanded]);
 
   return (
     <div className="playground-container">
@@ -569,11 +615,10 @@ function PlaygroundContent() {
         laptopPowered={laptopPowered}
         theme={theme}
         onViewChange={handleViewChange}
-        onOpenSnake={() => {
-          emitLaptopFocus(false);
-          setSnakeOpen(true);
-        }}
+        onOpenSnake={enterArcade}
         onExpandTerminal={() => {
+          setArcadeActive(false);
+          setArcadeSignal(null);
           setLaptopPowered(true);
           setTerminalExpanded(true);
         }}
@@ -703,7 +748,7 @@ function PlaygroundContent() {
             {/* Baked once (frames={1}) so contact shadows never re-render the
                 entire scene every animation frame. */}
             <ContactShadows
-              position={[0, 0.14, 0]}
+              position={[0, 0.08, 0]}
               frames={1}
               opacity={0.52}
               scale={50}
@@ -724,14 +769,21 @@ function PlaygroundContent() {
           <AnimatedGopherModel
             scale={3}
             rotation={[0, 0.5, 0]}
-            position={[-13.8, 5.9, -9.8]}
+            position={[-11.8, 5.9, -10.8]}
           />
           <Tux scale={0.12} position={[12, 0, -10]} rotation={[0, -0.5, 0]} />
           <MeshConsole theme={theme} />
-          <ArcadeCabinet theme={theme} />
+          <ArcadeCabinet
+            theme={theme}
+            active={arcadeActive}
+            onActivate={enterArcade}
+            onExit={exitArcade}
+            onHudUpdate={setArcadeHud}
+            controlSignal={arcadeSignal}
+          />
           <FerrisCrab
             scale={11}
-            position={[-11, 0, 0]}
+            position={[-10.6, 0, 0.4]}
             rotation={[0, 0.7, 0]}
           />
           <Screen
@@ -768,7 +820,101 @@ function PlaygroundContent() {
         </div>
       )}
 
-      {snakeOpen && <SnakeGame onClose={() => setSnakeOpen(false)} />}
+      {arcadeActive && (
+        <div
+          className="arcade-bar"
+          role="region"
+          aria-label="3D Arcade Snake controls"
+        >
+          <div className="arcade-bar__info">
+            <span className="arcade-bar__title">
+              <FaGamepad aria-hidden />
+              <span>./snake</span>
+            </span>
+            <span className="arcade-bar__stat">
+              score <b>{arcadeHud.score}</b>
+            </span>
+            <span className="arcade-bar__stat arcade-bar__stat--best">
+              best <b>{arcadeHud.best}</b>
+            </span>
+            <span className="arcade-bar__keys">WASD / ↑↓←→</span>
+          </div>
+
+          <div className="arcade-bar__dpad" aria-label="Directional controls">
+            <button
+              type="button"
+              className="arcade-bar__dir"
+              onPointerDown={() => sendArcadeControl("left")}
+              aria-label="Left"
+            >
+              <FaChevronLeft />
+            </button>
+            <button
+              type="button"
+              className="arcade-bar__dir"
+              onPointerDown={() => sendArcadeControl("up")}
+              aria-label="Up"
+            >
+              <FaChevronUp />
+            </button>
+            <button
+              type="button"
+              className="arcade-bar__dir"
+              onPointerDown={() => sendArcadeControl("down")}
+              aria-label="Down"
+            >
+              <FaChevronDown />
+            </button>
+            <button
+              type="button"
+              className="arcade-bar__dir"
+              onPointerDown={() => sendArcadeControl("right")}
+              aria-label="Right"
+            >
+              <FaChevronRight />
+            </button>
+          </div>
+
+          <div className="arcade-bar__actions">
+            {arcadeHud.phase === "playing" ? (
+              <button
+                type="button"
+                className="hud-pill"
+                onClick={() => sendArcadeControl("pause")}
+                title="Pause (P)"
+              >
+                <FaPause aria-hidden />
+                <span>Pause</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="hud-pill hud-pill--primary"
+                onClick={() => sendArcadeControl("start")}
+                title="Start / Resume (Space)"
+              >
+                <FaPlay aria-hidden />
+                <span>
+                  {arcadeHud.phase === "paused"
+                    ? "Resume"
+                    : arcadeHud.phase === "gameover"
+                      ? "Again"
+                      : "Start"}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="hud-pill"
+              onClick={exitArcade}
+              title="Exit arcade view (Esc)"
+            >
+              <FaTimes aria-hidden />
+              <span>Esc</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

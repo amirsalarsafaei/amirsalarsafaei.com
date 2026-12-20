@@ -3371,8 +3371,7 @@ const CAM_ALIASES: Record<string, PlaygroundViewId> = {
   rack: "homelab",
   server: "homelab",
   arcade: "arcade",
-  retro: "retro",
-  pc: "retro",
+  snake: "arcade",
 };
 
 function runCam(ctx: ExecContext): ExecResult {
@@ -3387,15 +3386,14 @@ function runCam(ctx: ExecContext): ExecResult {
         `  ${paint(ctx, C.cyan, "mesh")}      Tier-0 Service Mesh hologram console\n` +
         `  ${paint(ctx, C.cyan, "tux")}       Linux Tux mascot\n` +
         `  ${paint(ctx, C.cyan, "homelab")}   self-hosted server racks\n` +
-        `  ${paint(ctx, C.cyan, "arcade")}    Snake upright arcade cabinet\n` +
-        `  ${paint(ctx, C.cyan, "retro")}     90s workstation desk\n`,
+        `  ${paint(ctx, C.cyan, "arcade")}    Snake upright arcade cabinet\n`,
     );
   }
   const view = CAM_ALIASES[target];
   if (!view) {
     return err(
       ctx,
-      `unknown view '${target}' (try: room, screen, keys, gopher, mesh, tux, homelab, retro)`,
+      `unknown view '${target}' (try: room, screen, keys, gopher, mesh, tux, homelab, arcade)`,
     );
   }
   emitCameraView(view);
@@ -3708,7 +3706,7 @@ const registry: CommandSpec[] = [
   spec("readlink", "print symbolic link targets", "readlink [-fn] NAME...", runReadlink),
 
   // fun & room control
-  spec("cam", "move the 3D room camera", "cam [room|screen|keys|gopher|mesh|tux|homelab|retro]", runCam),
+  spec("cam", "move the 3D room camera", "cam [room|screen|keys|gopher|mesh|tux|homelab|arcade]", runCam),
   spec("theme", "switch 3D room lighting and RGB keycaps", "theme [emerald|amber|cyber|cobalt]", runTheme),
   spec("chaos", "inject a failover fault into the 3D Service Mesh", "chaos", runChaos),
   spec("htop", "show live service process telemetry", "htop", runHtop),

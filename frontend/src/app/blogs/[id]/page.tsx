@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Code, ConnectError } from "@connectrpc/connect";
 import BlogContent from "./BlogContent";
 import BlogJsonLd from "./BlogJsonLd";
 import { create } from "@bufbuild/protobuf";
@@ -75,6 +76,9 @@ export default async function BlogPage({
   try {
     data = await blogs_client.getBlog(req);
   } catch (error) {
+    if (error instanceof ConnectError && error.code === Code.NotFound) {
+      notFound();
+    }
     // Surface real backend failures (error boundary / 5xx) rather than serving
     // a cached soft 404 that could deindex an existing post.
     console.error("Failed to fetch blog:", error);

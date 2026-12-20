@@ -216,7 +216,7 @@
   font-family: $code-font;
   font-size: 0.78rem;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-  animation: paletteFade 0.16s ease-out;
+  animation: toastFade 0.16s ease-out;
 }
 
 .toastDot {
@@ -235,5 +235,16 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes toastFade {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }

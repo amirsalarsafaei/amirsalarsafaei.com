@@ -39,9 +39,11 @@
 }
 
 .navbar-brand {
+  display: block;
   font-family: $code-font;
   color: $highlight-color;
   font-size: 1.4rem;
+  font-weight: $font-weight-bold;
   margin: 0;
   cursor: pointer;
   transition: color $transition-speed ease;
@@ -173,6 +175,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.55rem;
   padding: 0.24rem 0.55rem;
   border-radius: 6px;
   border: 1px solid rgba($secondary-color, 0.3);
@@ -188,6 +191,10 @@
     border-color $transition-speed ease,
     transform $transition-speed ease;
 
+  .palette-label {
+    display: none;
+  }
+
   &:hover {
     background: rgba($accent-color, 0.18);
     border-color: rgba($highlight-color, 0.6);
@@ -196,11 +203,35 @@
 
   @media (max-width: $mobile-breakpoint) {
     width: 100%;
-    padding: 0.85rem 1.5rem;
+    padding: 1rem 1.5rem;
     justify-content: flex-start;
     border: 0;
     border-radius: 0;
     background: transparent;
+    color: $text-color;
+    font-size: 1.05rem;
+    font-weight: $font-weight-normal;
+    letter-spacing: 0;
+
+    .palette-label {
+      display: inline;
+    }
+
+    .palette-shortcut {
+      padding: 0.14rem 0.45rem;
+      border-radius: 5px;
+      border: 1px solid rgba($secondary-color, 0.3);
+      background: rgba($secondary-color, 0.08);
+      color: $highlight-color;
+      font-size: 0.75rem;
+      font-weight: $font-weight-semibold;
+    }
+
+    &:hover {
+      background: transparent;
+      color: $highlight-color;
+      transform: none;
+    }
   }
 }
 
@@ -317,28 +348,6 @@
   to {
     opacity: 0.5;
     transform: translateX(0);
-  }
-}
-
-@keyframes typeWriter {
-  from {
-    content: "";
-  }
-
-  25% {
-    content: " =";
-  }
-
-  50% {
-    content: " = ";
-  }
-
-  75% {
-    content: " = (";
-  }
-
-  to {
-    content: " = ()";
   }
 }
 

@@ -115,6 +115,7 @@ var fallbackProfile = profileInfo{
 		{label: "Email", url: "mailto:amirs.s.g.o@gmail.com"},
 		{label: "Telegram", url: "https://t.me/amirsalarsafaei"},
 		{label: "LinkedIn", url: "https://linkedin.com/in/amir-salar-safaei"},
+		{label: "SSH", url: "ssh ssh.amirsalarsafaei.com"},
 	},
 }
 
@@ -216,13 +217,96 @@ func (m *Model) renderProfileImage() {
 	}
 }
 
-// skillBar renders a proficiency bar from the skill's score, e.g. "█████░".
+// skillBar renders a proficiency bar from the skill's score, e.g. "████░".
 func skillBar(s skill) string {
 	filled := s.score
 	if filled > barWidth {
 		filled = barWidth
 	}
 	return strings.Repeat("█", filled) + strings.Repeat("░", barWidth-filled)
+}
+
+func splitResumeLeadIn(item string) (string, string, bool) {
+	idx := strings.Index(item, ": ")
+	if idx <= 0 || idx > 40 {
+		return "", "", false
+	}
+	lead := item[:idx]
+	if lead[0] < 'A' || lead[0] > 'Z' {
+		return "", "", false
+	}
+	if strings.ContainsAny(lead, "(•") {
+		return "", "", false
+	}
+	rest := strings.TrimSpace(item[idx+2:])
+	if rest == "" {
+		return "", "", false
+	}
+	return lead, rest, true
+}
+
+func isPlainResumeLine(trimmed string) bool {
+	if trimmed == "" || strings.HasPrefix(trimmed, "• ") || strings.HasPrefix(trimmed, "- ") {
+		return false
+	}
+	return !(strings.HasPrefix(trimmed, "[") && strings.Index(trimmed, "]") > 1)
+}
+
+// formatResumeBodyMarkdown converts preformatted ResumeSection bodies into
+// standard Markdown so glamour wraps long bullets cleanly to the terminal width.
+func formatResumeBodyMarkdown(body string) string {
+	lines := strings.Split(body, "\n")
+	var sb strings.Builder
+
+	for i, rawLine := range lines {
+		trimmed := strings.TrimSpace(rawLine)
+		if trimmed == "" {
+			if sb.Len() > 0 && !strings.HasSuffix(sb.String(), "\n\n") {
+				sb.WriteString("\n")
+			}
+			continue
+		}
+
+		if strings.HasPrefix(trimmed, "[") {
+			if closeIdx := strings.Index(trimmed, "]"); closeIdx > 1 {
+				badge := trimmed[1:closeIdx]
+				rest := strings.TrimSpace(trimmed[closeIdx+1:])
+				if sb.Len() > 0 && !strings.HasSuffix(sb.String(), "\n\n") {
+					sb.WriteString("\n")
+				}
+				if rest != "" {
+					sb.WriteString("### " + badge + " — " + rest + "\n\n")
+				} else {
+					sb.WriteString("### " + badge + "\n\n")
+				}
+				continue
+			}
+		}
+
+		if strings.HasPrefix(trimmed, "• ") {
+			item := strings.TrimPrefix(trimmed, "• ")
+			if lead, rest, ok := splitResumeLeadIn(item); ok {
+				sb.WriteString("- **" + lead + ":** " + rest + "\n")
+			} else {
+				sb.WriteString("- " + item + "\n")
+			}
+			continue
+		}
+
+		if strings.HasPrefix(trimmed, "- ") {
+			sb.WriteString("  - " + strings.TrimSpace(strings.TrimPrefix(trimmed, "- ")) + "\n")
+			continue
+		}
+
+		sb.WriteString("_" + trimmed + "_")
+		if i+1 < len(lines) && isPlainResumeLine(strings.TrimSpace(lines[i+1])) {
+			sb.WriteString("  \n")
+		} else {
+			sb.WriteString("\n")
+		}
+	}
+
+	return strings.TrimRight(sb.String(), "\n")
 }
 
 func aboutMarkdown(p profileInfo) string {
@@ -254,7 +338,7 @@ func aboutMarkdown(p profileInfo) string {
 		sb.WriteString("---\n\n# " + p.resume.fullName + "\n\n")
 		sb.WriteString("`" + p.resume.email + "` · " + p.resume.githubURL + "\n\n")
 		for _, sec := range p.resume.sections {
-			sb.WriteString("## " + sec.heading + "\n\n```\n" + sec.body + "\n```\n\n")
+			sb.WriteString("## " + sec.heading + "\n\n" + formatResumeBodyMarkdown(sec.body) + "\n\n")
 		}
 	}
 

@@ -17,7 +17,6 @@ import { revalidateBlog } from "@/utils/revalidate";
 import styles from "./page.module.scss";
 
 export default function EditBlogClient({ id }: { id: string }) {
-  const params = { id };
   const { blogs_client, tags_client } = useGrpc();
   const { token } = useAuth();
   const queryClient = useQueryClient();
@@ -25,38 +24,37 @@ export default function EditBlogClient({ id }: { id: string }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [isFetching, setIsFetching] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchBlog = async () => {
       try {
-        const blog = await getBlog(params.id);
-        if (blog) {
-          setBlog(blog);
+        const req = create(GetBlogRequestSchema, { id });
+        const resp = await blogs_client.getBlog(req, withAuth(token));
+        if (cancelled) return;
+        if (resp.blog) {
+          setBlog(resp.blog);
         } else {
           setError("Blog not found");
         }
       } catch (err) {
+        if (cancelled) return;
+        console.error("Failed to fetch blog:", err);
         setError("Failed to load blog");
-        console.error(err);
       } finally {
-        setIsFetching(false);
+        if (!cancelled) {
+          setIsFetching(false);
+        }
       }
     };
 
-    fetchBlog();
-  }, [params.id]);
-
-  const getBlog = async (id: string): Promise<Blog | null> => {
-    try {
-      const req = create(GetBlogRequestSchema, { id });
-      const resp = await blogs_client.getBlog(req, withAuth(token));
-      return resp.blog || null;
-    } catch (err) {
-      console.error("Failed to fetch blog:", err);
-      throw err;
-    }
-  };
+    void fetchBlog();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, blogs_client, token]);
 
   const updateBlog = async (submitBlog: SubmitBlogProps) => {
     if (isLoading) {
@@ -64,7 +62,7 @@ export default function EditBlogClient({ id }: { id: string }) {
     }
     setIsLoading(true);
     const req = create(UpdateBlogRequestSchema, {
-      id: params.id,
+      id,
       title: submitBlog.title,
       content: submitBlog.content,
       imageUrl: submitBlog.imageUrl,
@@ -75,7 +73,7 @@ export default function EditBlogClient({ id }: { id: string }) {
       try {
         await tags_client.setBlogTags(
           create(SetBlogTagsRequestSchema, {
-            blogId: params.id,
+            blogId: id,
             tagNames: submitBlog.tags,
           }),
           metadata,
@@ -84,7 +82,7 @@ export default function EditBlogClient({ id }: { id: string }) {
         console.error("could not set blog tags:", err);
       }
 
-      await revalidateBlog(token, params.id);
+      await revalidateBlog(token, id);
       void queryClient.invalidateQueries({ queryKey: ["blogs"] });
       void queryClient.invalidateQueries({ queryKey: ["published-blogs"] });
 
@@ -96,9 +94,9 @@ export default function EditBlogClient({ id }: { id: string }) {
     }
   };
 
-  const publishBlog = async (id: string) => {
+  const publishBlog = async (blogId: string) => {
     const req = create(PublishBlogRequestSchema, {
-      id,
+      id: blogId,
     });
 
     try {
@@ -108,18 +106,20 @@ export default function EditBlogClient({ id }: { id: string }) {
       throw err;
     }
   };
+
   const handlePublish = async () => {
     if (isPublishing) {
       return;
     }
     setIsPublishing(true);
+    setPublishError(null);
     try {
-      await publishBlog(params.id);
-      await revalidateBlog(token, params.id);
+      await publishBlog(id);
+      await revalidateBlog(token, id);
       void queryClient.invalidateQueries({ queryKey: ["blogs"] });
       void queryClient.invalidateQueries({ queryKey: ["published-blogs"] });
-    } catch (err) {
-      setError("Failed to publish blog");
+    } catch {
+      setPublishError("Failed to publish blog");
     } finally {
       setIsPublishing(false);
     }
@@ -134,17 +134,34 @@ export default function EditBlogClient({ id }: { id: string }) {
   }
 
   return (
-    <BlogEditor
-      onSubmit={updateBlog}
-      buttonLabel="Update Blog"
-      initialImageUrl={blog?.imageUrl}
-      initialTitle={blog?.title ?? ""}
-      initialContent={blog?.content ?? ""}
-      isSubmiting={isLoading}
-      initialTags={blog?.tags ?? []}
-      headerButtons={[
-        { label: "Publish", disabled: isPublishing, onClick: handlePublish },
-      ]}
-    />
+    <>
+      {publishError && (
+        <div
+          className={styles.error}
+          role="alert"
+          style={{
+            height: "auto",
+            padding: "0.65rem 1rem",
+            background: "rgba(255, 138, 128, 0.08)",
+            borderBottom: "1px solid rgba(255, 138, 128, 0.25)",
+            fontSize: "0.9rem",
+          }}
+        >
+          {publishError}
+        </div>
+      )}
+      <BlogEditor
+        onSubmit={updateBlog}
+        buttonLabel="Update Blog"
+        initialImageUrl={blog?.imageUrl}
+        initialTitle={blog?.title ?? ""}
+        initialContent={blog?.content ?? ""}
+        isSubmiting={isLoading}
+        initialTags={blog?.tags ?? []}
+        headerButtons={[
+          { label: "Publish", disabled: isPublishing, onClick: handlePublish },
+        ]}
+      />
+    </>
   );
 }

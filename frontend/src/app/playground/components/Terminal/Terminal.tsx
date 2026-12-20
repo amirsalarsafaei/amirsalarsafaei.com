@@ -60,6 +60,7 @@ export function Terminal({ focused }: TerminalProps) {
   const lineRef = useRef({ input, caret });
   lineRef.current = { input, caret };
   const laptopKeyHandler = useRef<(detail: LaptopKeyDetail) => void>(() => {});
+  const runCommandHandler = useRef<(cmd: string) => void>(() => {});
 
   const exited = controller.isExited();
   const completion = useMemo(
@@ -214,7 +215,7 @@ export function Terminal({ focused }: TerminalProps) {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const mod = event.ctrlKey || event.metaKey;
+    const ctrlOnly = event.ctrlKey && !event.metaKey;
     const key = event.key;
 
     if (key === "Enter") {
@@ -270,7 +271,7 @@ export function Terminal({ focused }: TerminalProps) {
       return;
     }
 
-    if (mod) {
+    if (ctrlOnly) {
       const lower = key.toLowerCase();
       if (lower === "l") {
         event.preventDefault();
@@ -486,23 +487,24 @@ export function Terminal({ focused }: TerminalProps) {
     }
   };
 
+  runCommandHandler.current = (cmd) => {
+    if (!cmd.trim()) return;
+    if (controller.isExited()) controller.reset();
+    controller.runCommand(cmd);
+    setTick((value) => value + 1);
+    setLine("");
+    setHistoryIndex(null);
+    resetSearch();
+  };
+
   useEffect(
     () => onLaptopKey((detail) => laptopKeyHandler.current(detail)),
     [],
   );
 
   useEffect(
-    () =>
-      onRunCommand((cmd) => {
-        if (!cmd.trim()) return;
-        if (controller.isExited()) controller.reset();
-        controller.runCommand(cmd);
-        setTick((value) => value + 1);
-        setLine("");
-        setHistoryIndex(null);
-        resetSearch();
-      }),
-    [controller],
+    () => onRunCommand((cmd) => runCommandHandler.current(cmd)),
+    [],
   );
 
   const prompt = controller.getPrompt();

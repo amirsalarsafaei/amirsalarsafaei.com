@@ -13,11 +13,10 @@ import {
   type StudioThemeId,
 } from "./laptopInput";
 
-// Room props are deliberately limited to what the room is about: the homelab
-// rack that runs the site and a beige 90s workstation. Sourced from Sketchfab
-// under CC Attribution — see public/models/sourced/CREDITS.md.
+// Room props are focused on the live infrastructure: the homelab racks that run
+// the site and the floor data-bus linking every station to the wall trunks.
+// Sourced from Sketchfab under CC Attribution — see public/models/sourced/CREDITS.md.
 const MODELS = {
-  retroPc: "/models/sourced/90sDesktopPCPSX/90sDesktopPCPSX.glb",
   serverRack: "/models/sourced/NetworkServerRack/NetworkServerRack.glb",
 } as const;
 
@@ -43,8 +42,9 @@ function FittedModel({
 }) {
   const { scene } = useGLTF(MODELS[model]);
 
-  const object = useMemo(() => {
+  const { object, clonedMaterials } = useMemo(() => {
     const clone = scene.clone(true);
+    const mats: THREE.Material[] = [];
     const bounds = new THREE.Box3().setFromObject(clone);
     const size = bounds.getSize(new THREE.Vector3());
     clone.scale.setScalar(height / size.y);
@@ -63,6 +63,7 @@ function FittedModel({
           if (next instanceof THREE.MeshStandardMaterial) {
             next.color.multiply(new THREE.Color(tint));
           }
+          mats.push(next);
           return next;
         };
         child.material = Array.isArray(child.material)
@@ -70,143 +71,18 @@ function FittedModel({
           : recolour(child.material);
       });
     }
-    return clone;
+    return { object: clone, clonedMaterials: mats };
   }, [scene, height, tint]);
+
+  useEffect(() => {
+    return () => {
+      clonedMaterials.forEach((mat) => mat.dispose());
+    };
+  }, [clonedMaterials]);
 
   return (
     <group position={position} rotation={rotation}>
       <primitive object={object} />
-    </group>
-  );
-}
-
-// Faint blue wash from the 90s monitor, so the workstation reads as switched
-// on rather than as a silhouette in the dark. The gentle flicker keeps it from
-// looking like a static light baked into the room.
-function MonitorGlow({ position }: { position: Vector3Tuple }) {
-  const lightRef = useRef<THREE.PointLight>(null);
-
-  useFrame(({ clock }) => {
-    if (!lightRef.current) return;
-    const t = clock.getElapsedTime();
-    lightRef.current.intensity =
-      45 + Math.sin(t * 1.7) * 1.6 + Math.sin(t * 8.3) * 0.7;
-  });
-
-  return (
-    <pointLight
-      ref={lightRef}
-      position={position}
-      color="#7ec8ff"
-      intensity={45}
-      distance={26}
-      decay={2}
-    />
-  );
-}
-
-const DESK_TOP = 4.2;
-
-// A plain period desk, built rather than sourced so it stays subordinate to
-// the PC on it. Panels instead of legs, plus a modesty board at the back: from
-// an orbit the thin legs disappeared into the dark floor and the top read as
-// floating.
-function RetroDesk() {
-  const panelMaterial = (
-    <meshStandardMaterial color="#293630" roughness={0.84} metalness={0.1} />
-  );
-
-  return (
-    <group>
-      <mesh position={[0, DESK_TOP - 0.35, 0]} castShadow receiveShadow>
-        <boxGeometry args={[16, 0.7, 9]} />
-        <meshStandardMaterial
-          color="#3a4a43"
-          roughness={0.78}
-          metalness={0.06}
-        />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          position={[side * 7.2, (DESK_TOP - 0.7) / 2, 0]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[0.7, DESK_TOP - 0.7, 8.2]} />
-          {panelMaterial}
-        </mesh>
-      ))}
-      <mesh position={[0, (DESK_TOP - 0.7) / 2, -3.9]} castShadow receiveShadow>
-        <boxGeometry args={[14, DESK_TOP - 0.7, 0.4]} />
-        {panelMaterial}
-      </mesh>
-    </group>
-  );
-}
-
-// Warm counterpoint to the monitor's blue: a small desk lamp gives the corner
-// its own pool of light instead of leaving it as a dark shelf.
-function DeskLamp({ position }: { position: Vector3Tuple }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.18, 0]} castShadow>
-        <cylinderGeometry args={[1.0, 1.25, 0.36, 20]} />
-        <meshStandardMaterial
-          color="#161d1a"
-          metalness={0.55}
-          roughness={0.45}
-        />
-      </mesh>
-      <mesh position={[0, 2.4, 0]} castShadow>
-        <cylinderGeometry args={[0.1, 0.1, 4.4, 8]} />
-        <meshStandardMaterial
-          color="#161d1a"
-          metalness={0.55}
-          roughness={0.45}
-        />
-      </mesh>
-      <mesh position={[0, 4.7, 0]}>
-        <cylinderGeometry args={[0.85, 1.7, 1.7, 20, 1, true]} />
-        <meshStandardMaterial
-          color="#ffd7a0"
-          emissive="#ff9d4d"
-          emissiveIntensity={0.55}
-          side={THREE.DoubleSide}
-          roughness={0.7}
-        />
-      </mesh>
-      <pointLight
-        position={[0, 3.9, 0]}
-        color="#ffb066"
-        intensity={26}
-        distance={22}
-        decay={2}
-      />
-    </group>
-  );
-}
-
-// The beige 90s workstation — the same era as the hi-fi on the other side.
-// No chair on purpose: the modern mesh office chair read as an anachronism.
-function RetroWorkstation({
-  position,
-  rotation,
-}: {
-  position: Vector3Tuple;
-  rotation: Vector3Tuple;
-}) {
-  return (
-    <group position={position} rotation={rotation}>
-      <RetroDesk />
-      <FittedModel
-        model="retroPc"
-        height={5.2}
-        position={[0.4, DESK_TOP, 0.4]}
-        rotation={[0, -0.12, 0]}
-      />
-      <MonitorGlow position={[0.4, DESK_TOP + 3.4, 2.6]} />
-      <DeskLamp position={[-5.6, DESK_TOP, -2.1]} />
     </group>
   );
 }
@@ -323,86 +199,230 @@ function ClickableZone({
   );
 }
 
-// Low-profile glowing floor traces linking the hero laptop workspace back to
-// the homelab server racks and retro workstation, with light packets pulsing
-// along the path so the whole room reads as one live connected system.
+type TraceChannel = "primary" | "secondary" | "bright";
+
+// Every floor trace starts and ends cleanly tucked inside a physical device
+// chassis or a wall patch box so no cable ever dangles in empty space.
 const TRACE_PATHS: {
   points: [number, number, number][];
-  channel: "primary" | "secondary" | "bright";
+  channel: TraceChannel;
   speed: number;
   offset: number;
 }[] = [
+  // Laptop rear -> Homelab Rack 1
   {
     points: [
-      [4, 0.12, -14.4],
-      [4, 0.12, -28],
-      [40, 0.12, -28],
-      [40, 0.12, -50],
+      [2.4, 0.12, -7.8],
+      [2.4, 0.12, -26],
+      [40, 0.12, -26],
+      [40, 0.12, -52],
     ],
     channel: "primary",
-    speed: 0.22,
+    speed: 0.2,
     offset: 0,
   },
+  // Laptop rear -> Homelab Rack 2
   {
     points: [
-      [8, 0.12, -14.4],
-      [8, 0.12, -25.5],
-      [49, 0.12, -25.5],
-      [49, 0.12, -49],
+      [5.0, 0.12, -7.8],
+      [5.0, 0.12, -23],
+      [49, 0.12, -23],
+      [49, 0.12, -51],
     ],
     channel: "secondary",
-    speed: 0.17,
-    offset: 0.45,
+    speed: 0.16,
+    offset: 0.42,
   },
+  // Laptop rear -> Back-wall center fiber trunk
   {
     points: [
-      [-6, 0.12, -14.4],
-      [-6, 0.12, -24],
-      [-31, 0.12, -24],
-      [-31, 0.12, -31],
+      [-2.4, 0.12, -7.8],
+      [-2.4, 0.12, -69.5],
     ],
-    channel: "bright",
-    speed: 0.19,
-    offset: 0.25,
+    channel: "primary",
+    speed: 0.18,
+    offset: 0.22,
   },
+  // Laptop right ports -> MeshConsole
   {
-    // Tuck start cleanly beneath the laptop's right chassis edge (x = 7.775)
-    // so the link emerges directly out of the side ports into MeshConsole.
     points: [
-      [6.2, 0.12, -1.2],
+      [6.8, 0.12, -1.2],
       [15.4, 0.12, -1.2],
     ],
     channel: "bright",
     speed: 0.48,
     offset: 0.1,
   },
+  // MeshConsole -> Homelab Rack 1 uplink (left bay)
   {
-    // Link the left side of the workspace mat to the Snake arcade cabinet.
     points: [
-      [-15.6, 0.12, -11.5],
-      [-20.5, 0.12, -11.5],
-      [-20.5, 0.12, -14.5],
+      [15.4, 0.12, -1.2],
+      [26, 0.12, -1.2],
+      [26, 0.12, -40],
+      [37.6, 0.12, -40],
+      [37.6, 0.12, -52],
+    ],
+    channel: "bright",
+    speed: 0.19,
+    offset: 0.55,
+  },
+  // MeshConsole junction -> Right-wall power/telemetry conduit
+  {
+    points: [
+      [26, 0.12, -1.2],
+      [38, 0.12, -1.2],
+      [38, 0.12, -14],
+      [69.5, 0.12, -14],
     ],
     channel: "secondary",
-    speed: 0.34,
-    offset: 0.6,
+    speed: 0.17,
+    offset: 0.78,
+  },
+  // Laptop left ports -> Arcade Cabinet
+  {
+    points: [
+      [-6.8, 0.12, -5.2],
+      [-16.8, 0.12, -5.2],
+    ],
+    channel: "bright",
+    speed: 0.44,
+    offset: 0.3,
+  },
+  // Arcade Cabinet -> Left-wall power conduit
+  {
+    points: [
+      [-16.8, 0.12, -5.2],
+      [-40, 0.12, -5.2],
+      [-40, 0.12, -18],
+      [-69.5, 0.12, -18],
+    ],
+    channel: "secondary",
+    speed: 0.18,
+    offset: 0.64,
+  },
+  // Arcade Cabinet -> Back-left wall patch box
+  {
+    points: [
+      [-16.8, 0.12, -5.2],
+      [-16.8, 0.12, -34],
+      [-42, 0.12, -34],
+      [-42, 0.12, -69.5],
+    ],
+    channel: "primary",
+    speed: 0.15,
+    offset: 0.12,
+  },
+  // Cross-room floor bus linking Arcade branch to Homelab Rack 1
+  {
+    points: [
+      [-16.8, 0.12, -34],
+      [18, 0.12, -34],
+      [18, 0.12, -52],
+      [40, 0.12, -52],
+    ],
+    channel: "secondary",
+    speed: 0.16,
+    offset: 0.85,
+  },
+  // Laptop front-side under-floor return -> Front-left & Front-right wall conduits
+  {
+    points: [
+      [-5.5, 0.12, 3.2],
+      [-32, 0.12, 3.2],
+      [-32, 0.12, 26],
+      [-69.5, 0.12, 26],
+    ],
+    channel: "primary",
+    speed: 0.15,
+    offset: 0.36,
+  },
+  {
+    points: [
+      [5.5, 0.12, 3.2],
+      [32, 0.12, 3.2],
+      [32, 0.12, 26],
+      [69.5, 0.12, 26],
+    ],
+    channel: "primary",
+    speed: 0.15,
+    offset: 0.72,
+  },
+  // Homelab Rack 1 -> Back-wall uplink
+  {
+    points: [
+      [40, 0.12, -52],
+      [40, 0.12, -69.5],
+    ],
+    channel: "bright",
+    speed: 0.35,
+    offset: 0.2,
+  },
+  // Homelab Rack 2 -> Back-wall uplink
+  {
+    points: [
+      [49, 0.12, -51],
+      [49, 0.12, -69.5],
+    ],
+    channel: "primary",
+    speed: 0.32,
+    offset: 0.5,
+  },
+  // Homelab Rack 2 -> Right-wall fiber trunk
+  {
+    points: [
+      [49, 0.12, -51],
+      [69.5, 0.12, -51],
+    ],
+    channel: "secondary",
+    speed: 0.3,
+    offset: 0.9,
   },
 ];
 
-function samplePolyline(
-  points: [number, number, number][],
-  t: number,
-  out: THREE.Vector3,
-) {
-  let total = 0;
+// Wall-mounted floor junction boxes at every wall cable entry point.
+const WALL_JUNCTIONS: {
+  pos: Vector3Tuple;
+  rotY: number;
+  channel: TraceChannel;
+}[] = [
+  { pos: [-42, 0.5, -69.55], rotY: 0, channel: "primary" },
+  { pos: [-2.4, 0.5, -69.55], rotY: 0, channel: "primary" },
+  { pos: [40, 0.5, -69.55], rotY: 0, channel: "bright" },
+  { pos: [49, 0.5, -69.55], rotY: 0, channel: "primary" },
+  { pos: [-69.55, 0.5, -18], rotY: Math.PI / 2, channel: "secondary" },
+  { pos: [-69.55, 0.5, 26], rotY: Math.PI / 2, channel: "primary" },
+  { pos: [69.55, 0.5, -14], rotY: -Math.PI / 2, channel: "secondary" },
+  { pos: [69.55, 0.5, -51], rotY: -Math.PI / 2, channel: "secondary" },
+  { pos: [69.55, 0.5, 26], rotY: -Math.PI / 2, channel: "primary" },
+];
+
+// Floor junction pads where multiple traces branch/intersect.
+const FLOOR_NODES: { pos: Vector3Tuple; channel: TraceChannel }[] = [
+  { pos: [26, 0.13, -1.2], channel: "bright" },
+  { pos: [-16.8, 0.13, -34], channel: "bright" },
+  { pos: [18, 0.13, -34], channel: "secondary" },
+  { pos: [18, 0.13, -52], channel: "secondary" },
+];
+
+const PREPARED_TRACES = TRACE_PATHS.map((trace) => {
   const segLengths: number[] = [];
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x1, y1, z1] = points[i];
-    const [x2, y2, z2] = points[i + 1];
+  let total = 0;
+  for (let i = 0; i < trace.points.length - 1; i++) {
+    const [x1, y1, z1] = trace.points[i];
+    const [x2, y2, z2] = trace.points[i + 1];
     const len = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
     segLengths.push(len);
     total += len;
   }
+  return { ...trace, segLengths, total };
+});
+
+function samplePolyline(
+  trace: (typeof PREPARED_TRACES)[number],
+  t: number,
+  out: THREE.Vector3,
+) {
+  const { points, segLengths, total } = trace;
   let target = t * total;
   for (let i = 0; i < segLengths.length; i++) {
     const len = segLengths[i];
@@ -422,15 +442,15 @@ function DataBusTraces({ theme }: { theme: StudioThemeId }) {
   const packetRefs = useRef<(THREE.Mesh | null)[]>([]);
   const scratch = useMemo(() => new THREE.Vector3(), []);
 
-  const colorFor = (ch: "primary" | "secondary" | "bright") => palette[ch];
+  const colorFor = (ch: TraceChannel) => palette[ch];
 
   const segments = useMemo(() => {
-    return TRACE_PATHS.flatMap((trace, traceIdx) => {
+    return PREPARED_TRACES.flatMap((trace, traceIdx) => {
       const list: {
         key: string;
         position: [number, number, number];
         args: [number, number, number];
-        channel: "primary" | "secondary" | "bright";
+        channel: TraceChannel;
       }[] = [];
       for (let i = 0; i < trace.points.length - 1; i++) {
         const [x1, y1, z1] = trace.points[i];
@@ -440,7 +460,7 @@ function DataBusTraces({ theme }: { theme: StudioThemeId }) {
         list.push({
           key: `${traceIdx}-${i}`,
           position: [(x1 + x2) / 2, y1, (z1 + z2) / 2],
-          args: [Math.max(0.11, dx + 0.11), 0.02, Math.max(0.11, dz + 0.11)],
+          args: [Math.max(0.14, dx + 0.14), 0.024, Math.max(0.14, dz + 0.14)],
           channel: trace.channel,
         });
       }
@@ -450,11 +470,11 @@ function DataBusTraces({ theme }: { theme: StudioThemeId }) {
 
   useFrame(({ clock }) => {
     const elapsed = clock.getElapsedTime();
-    TRACE_PATHS.forEach((trace, idx) => {
+    PREPARED_TRACES.forEach((trace, idx) => {
       const mesh = packetRefs.current[idx];
       if (!mesh) return;
       const phase = (elapsed * trace.speed + trace.offset) % 1;
-      samplePolyline(trace.points, phase, scratch);
+      samplePolyline(trace, phase, scratch);
       mesh.position.set(scratch.x, scratch.y + 0.05, scratch.z);
     });
   });
@@ -467,21 +487,49 @@ function DataBusTraces({ theme }: { theme: StudioThemeId }) {
           <meshBasicMaterial
             color={colorFor(seg.channel)}
             transparent
-            opacity={0.22}
+            opacity={0.26}
             depthWrite={false}
           />
         </mesh>
       ))}
-      {TRACE_PATHS.map((trace, idx) => (
+      {PREPARED_TRACES.map((trace, idx) => (
         <mesh
           key={`pkt-${idx}`}
           ref={(el) => {
             packetRefs.current[idx] = el;
           }}
         >
-          <boxGeometry args={[0.36, 0.08, 0.36]} />
+          <boxGeometry args={[0.38, 0.08, 0.38]} />
           <meshBasicMaterial color={colorFor(trace.channel)} toneMapped={false} />
         </mesh>
+      ))}
+      {FLOOR_NODES.map((node, idx) => (
+        <group key={`node-${idx}`} position={node.pos}>
+          <mesh>
+            <boxGeometry args={[0.68, 0.04, 0.68]} />
+            <meshStandardMaterial color="#0d1714" roughness={0.6} metalness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.03, 0]}>
+            <boxGeometry args={[0.3, 0.03, 0.3]} />
+            <meshBasicMaterial color={colorFor(node.channel)} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+      {WALL_JUNCTIONS.map((box, idx) => (
+        <group key={`wall-box-${idx}`} position={box.pos} rotation={[0, box.rotY, 0]}>
+          <mesh>
+            <boxGeometry args={[1.6, 1.0, 0.5]} />
+            <meshStandardMaterial color="#0f1815" roughness={0.6} metalness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.24, 0.26]}>
+            <boxGeometry args={[1.1, 0.1, 0.04]} />
+            <meshBasicMaterial color={colorFor(box.channel)} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, -0.22, 0.26]}>
+            <boxGeometry args={[0.5, 0.28, 0.08]} />
+            <meshStandardMaterial color="#070c0a" roughness={0.8} metalness={0.2} />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -495,12 +543,6 @@ export default function RoomProps({
   return (
     <group>
       <DataBusTraces theme={theme} />
-
-      {/* Back-left corner: the old workstation, angled in toward the room so
-          it is not a flat slab against the wall. */}
-      <ClickableZone view="retro">
-        <RetroWorkstation position={[-31, 0, -34]} rotation={[0, 0.65, 0]} />
-      </ClickableZone>
 
       {/* Homelab wall at the back right — the same rack that runs the site. */}
       <ClickableZone view="homelab">

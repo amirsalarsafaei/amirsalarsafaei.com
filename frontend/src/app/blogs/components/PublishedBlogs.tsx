@@ -31,7 +31,6 @@ export default function BlogsListClient({
     try {
       return await blogs_client.listPublishedBlogs(req);
     } catch (error) {
-      console.log(error);
       if (error instanceof ConnectError) {
         console.error("gRPC Error: ", error.message, error.code);
         throw error;
@@ -64,8 +63,9 @@ export default function BlogsListClient({
       pageParams: [""],
     },
     // The static shell is built without a backend, so its initial list can be
-    // empty and its timestamp fresh. Always reconcile with the API on mount.
-    refetchOnMount: "always",
+    // empty and its timestamp fresh. Force a mount refetch only when SSR
+    // returned no blogs so populated SSR pages avoid a redundant client fetch.
+    refetchOnMount: initialData.blogs.length === 0 ? "always" : true,
     refetchOnWindowFocus: true,
   });
 

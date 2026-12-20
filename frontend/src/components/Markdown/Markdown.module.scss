@@ -301,10 +301,14 @@
     border-radius: 0 !important;
   }
 
-  pre {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: none !important;
+  .codeBlockContainer pre,
+  pre:has(> .codeBlockContainer),
+  pre:has(> :global(.mermaid)),
+  pre:has(> .spotifyEmbed),
+  pre:has(> .spotifyError) {
+    margin: 0;
+    padding: 0;
+    background: none;
   }
 
   :global(.mermaid) {

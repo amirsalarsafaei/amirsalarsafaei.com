@@ -25,6 +25,11 @@ A good tour:
   find . -name '*.md'      every markdown file under your home
   history | tail -5        what you just did
   grep -rn "ssh" .         search the tree
+  stack                    architecture of this site
+  chaos                    inject failover into the 3D Service Mesh
+  theme cyber              recolor room lighting (emerald|amber|cyber|cobalt)
+  cam mesh                 fly the 3D camera from inside the shell
+  snake                    play Snake on the 3D arcade cabinet
   neofetch                 system vanity
   cowsay "moo from a 3D room"
   help                     all commands

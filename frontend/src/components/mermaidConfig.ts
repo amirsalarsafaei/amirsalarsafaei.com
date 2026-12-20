@@ -13,7 +13,7 @@ export const mermaidConfig: MermaidConfig = {
     secondaryTextColor: "#98a3a0",
     lineColor: "#4ae168",
     fontSize: "16px",
-    fontFamily: '"Fira Code", monospace',
+    fontFamily: '"JetBrains Mono", monospace',
     curve: "basis",
     cornerRadius: "10",
     messageFontWeight: "400",

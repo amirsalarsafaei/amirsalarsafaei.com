@@ -14,6 +14,7 @@ import {
   FaVolumeUp,
   FaVolumeMute,
   FaProjectDiagram,
+  FaGamepad,
 } from "react-icons/fa";
 import copy from "copy-to-clipboard";
 import { GopherIcon } from "./GopherIcon";
@@ -83,6 +84,12 @@ const VIEWS: {
     keyHint: "7",
     label: "Lab",
     icon: <FaServer className="lab-icon" />,
+  },
+  {
+    id: "arcade",
+    keyHint: "8",
+    label: "Arcade",
+    icon: <FaGamepad className="arcade-icon" />,
   },
 ];
 

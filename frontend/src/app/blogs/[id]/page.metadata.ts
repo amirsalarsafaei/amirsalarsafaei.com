@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import {
   Blog_State,
@@ -123,6 +124,13 @@ export async function generateMetadata({
       },
     };
   } catch (error) {
+    if (error instanceof ConnectError && error.code === Code.NotFound) {
+      return {
+        title: "Blog Not Found",
+        description: "The requested blog post could not be found.",
+        robots: { index: false, follow: false },
+      };
+    }
     // Do not emit noindex on a transient backend failure — that could deindex a
     // real post. The page itself will surface an error for this same request.
     console.error("Error generating metadata:", error);

@@ -20,6 +20,8 @@ import {
   FaServer,
   FaDesktop,
   FaKeyboard,
+  FaCode,
+  FaLinux,
 } from "react-icons/fa";
 import {
   emitCameraView,
@@ -61,13 +63,22 @@ export default function CommandPalette() {
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOnPlayground = pathname === "/" || pathname === "/playground";
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const showToast = useCallback((message: string) => {
     setToast(message);
-    setTimeout(() => {
-      setToast((current) => (current === message ? null : current));
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
     }, 2000);
   }, []);
 
@@ -195,6 +206,24 @@ export default function CommandPalette() {
         run: () => gotoView("screen"),
       },
       {
+        id: "room-keys",
+        group: "3D Room",
+        label: "Macro View: 85-Key ROG G14 Matrix",
+        hint: "key 3",
+        keywords: "cam keyboard keys rgb",
+        icon: <FaKeyboard />,
+        run: () => gotoView("keyboard"),
+      },
+      {
+        id: "room-gopher",
+        group: "3D Room",
+        label: "Inspect Gopher & Ferris",
+        hint: "key 4",
+        keywords: "cam gopher ferris go rust systems",
+        icon: <FaCode />,
+        run: () => gotoView("gopher"),
+      },
+      {
         id: "room-mesh",
         group: "3D Room",
         label: "Inspect Tier-0 Service Mesh Console",
@@ -204,13 +233,13 @@ export default function CommandPalette() {
         run: () => gotoView("mesh"),
       },
       {
-        id: "room-keys",
+        id: "room-tux",
         group: "3D Room",
-        label: "Macro View: 85-Key ROG G14 Matrix",
-        hint: "key 3",
-        keywords: "cam keyboard keys rgb",
-        icon: <FaKeyboard />,
-        run: () => gotoView("keyboard"),
+        label: "Inspect Linux Tux",
+        hint: "key 6",
+        keywords: "cam tux linux nixos systems",
+        icon: <FaLinux />,
+        run: () => gotoView("tux"),
       },
       {
         id: "room-homelab",
@@ -248,14 +277,13 @@ export default function CommandPalette() {
       {
         id: "act-snake",
         group: "Actions",
-        label: "Play ./snake on Arcade Cabinet",
-        hint: "$ snake",
-        keywords: "game play retro arcade cabinet",
+        label: "Play ./snake on 3D Arcade Cabinet",
+        hint: "key 8 · $ snake",
+        keywords: "game play arcade cabinet snake crt 3d",
         icon: <FaGamepad />,
         run: () =>
           runOnPlayground(() => {
-            emitCameraView("arcade");
-            setTimeout(() => emitOpenGame("snake"), 400);
+            emitOpenGame("snake");
           }),
       },
       {
@@ -348,9 +376,16 @@ export default function CommandPalette() {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
+    if (!open) return;
+    requestAnimationFrame(() => inputRef.current?.focus());
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
   }, [open]);
 
   const execute = useCallback((item: PaletteItem | undefined) => {
@@ -360,11 +395,6 @@ export default function CommandPalette() {
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      setOpen(false);
-      return;
-    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (filtered.length > 0) {

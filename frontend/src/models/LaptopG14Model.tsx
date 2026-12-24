@@ -1,7 +1,7 @@
 "use client";
 
 import * as THREE from "three";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import {
   useFrame,
@@ -22,8 +22,10 @@ import {
 
 /**
  * The G14 model was split in Blender into a body, an internal shell, a lid,
- * the display, one node per keycap and a separate power button. Every key is
- * centred on its own origin so it can be pushed independently.
+ * the display, one node per keycap and a separate power button. All keycaps
+ * are merged at runtime into a single BufferGeometry driven by a per-key
+ * vertex shader uniform array so the entire keyboard renders in 1 draw call
+ * and raycasts in O(1) via a faceIndex -> keyIndex lookup table.
  */
 const MODEL_URL = "/laptop-g14-interactive.glb";
 
@@ -33,6 +35,7 @@ const KEY_TRAVEL = 0.012;
 const POWER_TRAVEL = 0.006;
 // Keep a quick click visibly depressed instead of snapping back next frame.
 const PRESS_HOLD_MS = 110;
+const MAX_KEY_SLOTS = 86;
 
 const KEY_NAMES = [
   // Media row
@@ -320,12 +323,9 @@ function shouldSendKey(name: KeyName, char: string | undefined): boolean {
   return char !== undefined || ACTION_KEYS.has(name);
 }
 
-type KeyRuntime = {
+type KeyState = {
   name: KeyName;
-  geometry: THREE.BufferGeometry;
-  material: THREE.MeshLambertMaterial;
-  position: [number, number, number];
-  baseZ: number;
+  index: number;
   wavePhase: number;
   press: number;
   hover: number;
@@ -335,12 +335,20 @@ type KeyRuntime = {
   hovered: boolean;
   sticky: boolean;
   pressedUntil: number;
-  mesh: THREE.Mesh | null;
+};
+
+type KeyShaderUniforms = {
+  uKeyState: { value: THREE.Vector4[] };
+  uKeyColorLow: { value: THREE.Color };
+  uKeyColorHigh: { value: THREE.Color };
+  uKeyTime: { value: number };
+  uKeyPowered: { value: number };
 };
 
 type LaptopModelProps = ThreeElements["group"] & {
   powered: boolean;
   keyHue?: number;
+  isMobile?: boolean;
   onPowerToggle: () => void;
 };
 
@@ -350,10 +358,9 @@ type LaptopGLTF = {
 };
 
 const scratchColor = new THREE.Color();
-const white = new THREE.Color(1, 1, 1);
 
 function createGlowTexture() {
-  const size = 128;
+  const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -384,23 +391,37 @@ function createGlowTexture() {
   return texture;
 }
 
+// Cache the generated legend mask across route transitions so the flood-fill
+// runs at most once per page session.
+let cachedLegendMask: {
+  source: unknown;
+  maxDim: number;
+  texture: THREE.CanvasTexture;
+} | null = null;
+
 // The baked key atlas paints dark legends on near-white keycaps, so feeding it
 // straight to `emissiveMap` lights up the whole keycap. To backlight only the
 // characters, flood-fill the atlas background inward from its border: any dark
 // pixel the fill can reach is background (or a face unwrapped outside the key
 // top), and whatever it cannot reach is a legend stroke.
-function createLegendMask(map: THREE.Texture | null) {
+function getLegendMask(map: THREE.Texture | null, maxDim: number) {
   const image = map?.image as
     | (CanvasImageSource & { width: number; height: number })
     | undefined;
-  if (!image) {
+  if (!image || !image.width || !image.height) {
     return null;
   }
-  const width = image.width;
-  const height = image.height;
-  if (!width || !height) {
-    return null;
+  if (
+    cachedLegendMask &&
+    cachedLegendMask.source === image &&
+    cachedLegendMask.maxDim === maxDim
+  ) {
+    return cachedLegendMask.texture;
   }
+
+  const scale = Math.min(1, maxDim / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -414,135 +435,308 @@ function createLegendMask(map: THREE.Texture | null) {
   const pixels = imageData.data;
 
   const count = width * height;
-  const isInk = new Uint8Array(count);
-  for (let i = 0; i < count; i++) {
-    const luma =
-      (0.2126 * pixels[i * 4] +
-        0.7152 * pixels[i * 4 + 1] +
-        0.0722 * pixels[i * 4 + 2]) /
-      255;
-    isInk[i] = luma < 0.5 ? 1 : 0;
+  // 0 = bright keycap body, 1 = unvisited dark pixel, 2 = reached background
+  const state = new Uint8Array(count);
+  for (let i = 0, p = 0; i < count; i++, p += 4) {
+    // Fast integer luma approximation matching 0.2126R + 0.7152G + 0.0722B < 127.5
+    if (pixels[p] * 54 + pixels[p + 1] * 183 + pixels[p + 2] * 18 < 32640) {
+      state[i] = 1;
+    }
   }
 
-  const reached = new Uint8Array(count);
   const queue = new Int32Array(count);
   let head = 0;
   let tail = 0;
-  const push = (index: number) => {
-    if (isInk[index] && !reached[index]) {
-      reached[index] = 1;
-      queue[tail++] = index;
-    }
-  };
+  const lastRowOffset = (height - 1) * width;
+  const lastCol = width - 1;
+
   for (let x = 0; x < width; x++) {
-    push(x);
-    push((height - 1) * width + x);
+    if (state[x] === 1) {
+      state[x] = 2;
+      queue[tail++] = x;
+    }
+    const bottom = lastRowOffset + x;
+    if (state[bottom] === 1) {
+      state[bottom] = 2;
+      queue[tail++] = bottom;
+    }
   }
-  for (let y = 0; y < height; y++) {
-    push(y * width);
-    push(y * width + width - 1);
-  }
-  while (head < tail) {
-    const index = queue[head++];
-    const x = index % width;
-    const y = (index - x) / width;
-    if (x > 0) push(index - 1);
-    if (x < width - 1) push(index + 1);
-    if (y > 0) push(index - width);
-    if (y < height - 1) push(index + width);
+  for (let y = 1; y < height - 1; y++) {
+    const left = y * width;
+    if (state[left] === 1) {
+      state[left] = 2;
+      queue[tail++] = left;
+    }
+    const right = left + lastCol;
+    if (state[right] === 1) {
+      state[right] = 2;
+      queue[tail++] = right;
+    }
   }
 
-  for (let i = 0; i < count; i++) {
-    const on = isInk[i] && !reached[i] ? 255 : 0;
-    pixels[i * 4] = on;
-    pixels[i * 4 + 1] = on;
-    pixels[i * 4 + 2] = on;
-    pixels[i * 4 + 3] = 255;
+  while (head < tail) {
+    const index = queue[head++];
+    const left = index - 1;
+    if (index % width !== 0 && state[left] === 1) {
+      state[left] = 2;
+      queue[tail++] = left;
+    }
+    const right = index + 1;
+    if (right % width !== 0 && state[right] === 1) {
+      state[right] = 2;
+      queue[tail++] = right;
+    }
+    const up = index - width;
+    if (up >= 0 && state[up] === 1) {
+      state[up] = 2;
+      queue[tail++] = up;
+    }
+    const down = index + width;
+    if (down < count && state[down] === 1) {
+      state[down] = 2;
+      queue[tail++] = down;
+    }
+  }
+
+  for (let i = 0, p = 0; i < count; i++, p += 4) {
+    const on = state[i] === 1 ? 255 : 0;
+    pixels[p] = on;
+    pixels[p + 1] = on;
+    pixels[p + 2] = on;
+    pixels[p + 3] = 255;
   }
   context.putImageData(imageData, 0, 0);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  // Match the glTF texture's orientation and wrapping so the mask lines up
-  // with the albedo UVs.
   texture.flipY = map?.flipY ?? false;
   texture.wrapS = map?.wrapS ?? THREE.ClampToEdgeWrapping;
   texture.wrapT = map?.wrapT ?? THREE.ClampToEdgeWrapping;
   texture.anisotropy = map?.anisotropy ?? 1;
   texture.needsUpdate = true;
+
+  cachedLegendMask?.texture.dispose();
+  cachedLegendMask = { source: image, maxDim, texture };
   return texture;
 }
 
-export default function Model({
+function LaptopG14Model({
   powered,
   keyHue = 0.51,
+  isMobile = false,
   onPowerToggle,
   ...props
 }: LaptopModelProps) {
-  const { nodes, materials } = useGLTF(
-    MODEL_URL,
-  ) as unknown as LaptopGLTF;
+  const { nodes, materials } = useGLTF(MODEL_URL) as unknown as LaptopGLTF;
 
   const glowTexture = useMemo(createGlowTexture, []);
   const planeGeometry = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   const keyMaterial = materials["Keys_BAKED.002"];
   const legendMask = useMemo(
-    () => createLegendMask(keyMaterial?.map ?? null),
-    [keyMaterial],
+    () => getLegendMask(keyMaterial?.map ?? null, isMobile ? 512 : 1024),
+    [keyMaterial, isMobile],
   );
 
-  const keyData = useMemo<KeyRuntime[]>(() => {
+  // Merge all 82 keycap geometries into a single BufferGeometry + single
+  // custom MeshLambertMaterial so the whole keyboard draws in 1 draw call.
+  const keyboard = useMemo(() => {
     const base = materials["Keys_BAKED.002"];
-    if (!base) {
-      return [];
+    if (!base) return null;
+
+    const entries: {
+      name: KeyName;
+      geometry: THREE.BufferGeometry;
+      px: number;
+      py: number;
+      pz: number;
+      wavePhase: number;
+    }[] = [];
+
+    let totalVerts = 0;
+    let totalIndices = 0;
+
+    for (const name of KEY_NAMES) {
+      const node = nodes[`Key_${name}`];
+      if (!node) continue;
+      const geom = node.geometry as THREE.BufferGeometry;
+      const posAttr = geom.getAttribute("position");
+      const idxAttr = geom.getIndex();
+      if (!posAttr || !idxAttr) continue;
+
+      const { x, y, z } = node.position;
+      entries.push({
+        name,
+        geometry: geom,
+        px: x,
+        py: y,
+        pz: z,
+        wavePhase: ((x + 1.35) / 2.7) * 0.58 + ((y + 0.27) / 1.16) * 0.24,
+      });
+      totalVerts += posAttr.count;
+      totalIndices += idxAttr.count;
     }
 
-    return KEY_NAMES.flatMap((name) => {
-      const node = nodes[`Key_${name}`];
-      if (!node) {
-        return [];
+    if (entries.length === 0) return null;
+
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const keyIndices = new Float32Array(totalVerts);
+    const indices =
+      totalVerts > 65535
+        ? new Uint32Array(totalIndices)
+        : new Uint16Array(totalIndices);
+    const faceToKey = new Uint8Array(Math.floor(totalIndices / 3));
+
+    const keys: KeyState[] = [];
+    const uniformState: THREE.Vector4[] = Array.from(
+      { length: MAX_KEY_SLOTS },
+      () => new THREE.Vector4(0, 0, 1.35, 0),
+    );
+
+    let vertOffset = 0;
+    let indexOffset = 0;
+    let triOffset = 0;
+
+    for (let k = 0; k < entries.length; k++) {
+      const entry = entries[k];
+      const posAttr = entry.geometry.getAttribute("position");
+      const normAttr = entry.geometry.getAttribute("normal");
+      const uvAttr = entry.geometry.getAttribute("uv");
+      const idxAttr = entry.geometry.getIndex()!;
+      const vCount = posAttr.count;
+
+      for (let v = 0; v < vCount; v++) {
+        const dst3 = (vertOffset + v) * 3;
+        positions[dst3] = posAttr.getX(v) + entry.px;
+        positions[dst3 + 1] = posAttr.getY(v) + entry.py;
+        positions[dst3 + 2] = posAttr.getZ(v) + entry.pz;
+
+        if (normAttr) {
+          normals[dst3] = normAttr.getX(v);
+          normals[dst3 + 1] = normAttr.getY(v);
+          normals[dst3 + 2] = normAttr.getZ(v);
+        }
+
+        if (uvAttr) {
+          const dst2 = (vertOffset + v) * 2;
+          uvs[dst2] = uvAttr.getX(v);
+          uvs[dst2 + 1] = uvAttr.getY(v);
+        }
+
+        keyIndices[vertOffset + v] = k;
       }
-      const geometry = node.geometry as THREE.BufferGeometry;
 
-      // Lambert rather than Standard: the keycaps are a matte near-black
-      // plastic, and the room has very strong key/spot lights. A standard
-      // material's specular lobe caught them and painted a blotchy highlight
-      // across the keyboard; Lambert has no specular at all.
-      const material = new THREE.MeshLambertMaterial({
-        map: base.map,
-        color: new THREE.Color(0.02, 0.045, 0.07),
-        emissive: new THREE.Color(0, 0, 0),
-        emissiveIntensity: 0,
-        toneMapped: false,
+      const iCount = idxAttr.count;
+      for (let i = 0; i < iCount; i++) {
+        indices[indexOffset + i] = idxAttr.getX(i) + vertOffset;
+      }
+
+      const tris = Math.floor(iCount / 3);
+      faceToKey.fill(k, triOffset, triOffset + tris);
+
+      uniformState[k].set(0, 0, 1.35, entry.wavePhase);
+      keys.push({
+        name: entry.name,
+        index: k,
+        wavePhase: entry.wavePhase,
+        press: 0,
+        hover: 0,
+        flash: 0,
+        held: false,
+        touched: false,
+        hovered: false,
+        sticky: false,
+        pressedUntil: 0,
       });
-      // If mask generation ever fails (e.g. an unreadable texture), fall back
-      // to the baked atlas rather than losing the keys entirely.
-      material.emissiveMap = legendMask ?? base.map;
-      material.needsUpdate = true;
 
-      const [x, y, z] = node.position.toArray() as [number, number, number];
+      vertOffset += vCount;
+      indexOffset += iCount;
+      triOffset += tris;
+    }
 
-      return [
-        {
-          name,
-          geometry,
-          material,
-          position: [x, y, z],
-          baseZ: z,
-          wavePhase:
-            ((x + 1.35) / 2.7) * 0.58 + ((y + 0.27) / 1.16) * 0.24,
-          press: 0,
-          hover: 0,
-          flash: 0,
-          held: false,
-          touched: false,
-          hovered: false,
-          sticky: false,
-          pressedUntil: 0,
-          mesh: null,
-        },
-      ];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geometry.setAttribute(
+      "aKeyIndex",
+      new THREE.BufferAttribute(keyIndices, 1),
+    );
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+
+    const uniforms: KeyShaderUniforms = {
+      uKeyState: { value: uniformState },
+      uKeyColorLow: { value: new THREE.Color().setHSL(0.51, 0.95, 0.485) },
+      uKeyColorHigh: { value: new THREE.Color().setHSL(0.51, 0.95, 0.555) },
+      uKeyTime: { value: 0 },
+      uKeyPowered: { value: 1 },
+    };
+
+    // Lambert rather than Standard: keycaps are matte near-black plastic and
+    // Lambert avoids specular blotches and skips PBR GGX evaluation.
+    const material = new THREE.MeshLambertMaterial({
+      map: base.map,
+      color: new THREE.Color(0.02, 0.045, 0.07),
+      emissive: new THREE.Color(1, 1, 1),
+      emissiveIntensity: 1,
+      emissiveMap: legendMask ?? base.map,
+      toneMapped: false,
     });
+
+    material.customProgramCacheKey = () => "g14-merged-keyboard-v1";
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uKeyState = uniforms.uKeyState;
+      shader.uniforms.uKeyColorLow = uniforms.uKeyColorLow;
+      shader.uniforms.uKeyColorHigh = uniforms.uKeyColorHigh;
+      shader.uniforms.uKeyTime = uniforms.uKeyTime;
+      shader.uniforms.uKeyPowered = uniforms.uKeyPowered;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+attribute float aKeyIndex;
+uniform vec4 uKeyState[${MAX_KEY_SLOTS}];
+uniform vec3 uKeyColorLow;
+uniform vec3 uKeyColorHigh;
+uniform float uKeyTime;
+uniform float uKeyPowered;
+varying vec3 vKeyEmissive;`,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+vec4 keySt = uKeyState[int(aKeyIndex + 0.5)];
+transformed.z -= keySt.x * ${KEY_TRAVEL.toFixed(4)};
+float keyWave = 0.5 + 0.5 * sin(uKeyTime * 0.9 + keySt.w * 7.0);
+vec3 keyBaseCol = mix(uKeyColorLow, uKeyColorHigh, keyWave);
+keyBaseCol = mix(keyBaseCol, vec3(1.0), min(1.0, keySt.y) * 0.8);
+vKeyEmissive = keyBaseCol * keySt.z * uKeyPowered;`,
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+varying vec3 vKeyEmissive;`,
+        )
+        .replace(
+          "vec3 totalEmissiveRadiance = emissive;",
+          "vec3 totalEmissiveRadiance = vKeyEmissive;",
+        );
+    };
+    material.needsUpdate = true;
+
+    return {
+      geometry,
+      material,
+      keys,
+      faceToKey,
+      uniforms,
+    };
   }, [legendMask, materials, nodes]);
 
   const powerButton = useMemo(() => {
@@ -594,20 +788,21 @@ export default function Model({
       hovered: false,
       pressed: false,
       pressedUntil: 0,
-      mesh: null as THREE.Mesh | null,
     };
   }, [glowTexture, materials, nodes]);
 
   const powerMesh = useRef<THREE.Mesh>(null);
-  const rgbLight = useRef<THREE.PointLight>(null);
   const poweredRef = useRef(powered);
   const keyHueTargetRef = useRef(keyHue);
   const keyHueCurrentRef = useRef(keyHue);
   const onPowerToggleRef = useRef(onPowerToggle);
+  const hoveredKeyIndexRef = useRef<number>(-1);
+  const touchedKeyIndexRef = useRef<number>(-1);
 
   useEffect(() => {
     keyHueTargetRef.current = keyHue;
   }, [keyHue]);
+
   const powerPointer = useRef<{ x: number; y: number } | null>(null);
   const stickyShift = useRef(false);
   const stickyCtrl = useRef(false);
@@ -615,8 +810,9 @@ export default function Model({
 
   useEffect(() => {
     poweredRef.current = powered;
+    const keys = keyboard?.keys ?? [];
     if (powered) {
-      for (const key of keyData) {
+      for (const key of keys) {
         key.flash = Math.max(key.flash, 0.18);
       }
       if (powerButton) {
@@ -626,11 +822,11 @@ export default function Model({
       stickyShift.current = false;
       stickyCtrl.current = false;
       stickyCaps.current = false;
-      for (const key of keyData) {
+      for (const key of keys) {
         key.sticky = false;
       }
     }
-  }, [keyData, powerButton, powered]);
+  }, [keyboard, powerButton, powered]);
 
   useEffect(() => {
     onPowerToggleRef.current = onPowerToggle;
@@ -638,16 +834,18 @@ export default function Model({
 
   // Physical keyboard: light the matching key on the laptop.
   useEffect(() => {
-    if (keyData.length === 0) {
+    const keys = keyboard?.keys;
+    if (!keys || keys.length === 0) {
       return;
     }
-    const byName = new Map(keyData.map((key) => [key.name, key]));
+    const byName = new Map(keys.map((key) => [key.name, key]));
 
     const releaseAll = () => {
-      for (const key of keyData) {
+      for (const key of keys) {
         key.held = false;
         key.touched = false;
       }
+      touchedKeyIndexRef.current = -1;
       if (powerButton) {
         powerButton.pressed = false;
         powerButton.press = 0;
@@ -659,8 +857,6 @@ export default function Model({
       if (event.repeat) {
         return;
       }
-      // Never hijack browser shortcuts (Cmd/Alt combos, function keys) or keys
-      // intended for navbar links, HUD buttons, or open dialogs like Snake.
       if (event.metaKey || event.altKey || isExternalUiFocused(event.target)) {
         return;
       }
@@ -669,15 +865,7 @@ export default function Model({
       }
       const name = CODE_TO_KEY[event.code];
       const key = name ? byName.get(name) : undefined;
-      if (!key) {
-        return;
-      }
-      if (!poweredRef.current) {
-        return;
-      }
-      // Only animate & route keys when the laptop terminal is actively focused;
-      // otherwise let room camera shortcuts (1-7, R, etc.) handle them cleanly.
-      if (!isLaptopTerminalFocused()) {
+      if (!key || !poweredRef.current || !isLaptopTerminalFocused()) {
         return;
       }
       key.held = true;
@@ -695,8 +883,10 @@ export default function Model({
     };
 
     const onPointerUp = () => {
-      for (const key of keyData) {
-        key.touched = false;
+      if (touchedKeyIndexRef.current >= 0) {
+        const k = keys[touchedKeyIndexRef.current];
+        if (k) k.touched = false;
+        touchedKeyIndexRef.current = -1;
       }
       if (powerButton) {
         powerButton.pressed = false;
@@ -716,10 +906,11 @@ export default function Model({
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [keyData, powerButton]);
+  }, [keyboard, powerButton]);
 
   const setStickyVisuals = (names: KeyName[], on: boolean) => {
-    for (const key of keyData) {
+    const keys = keyboard?.keys ?? [];
+    for (const key of keys) {
       if (names.includes(key.name)) {
         key.sticky = on;
       }
@@ -787,8 +978,9 @@ export default function Model({
 
   useEffect(() => {
     return () => {
-      for (const key of keyData) {
-        key.material.dispose();
+      if (keyboard) {
+        keyboard.geometry.dispose();
+        keyboard.material.dispose();
       }
       if (powerButton) {
         powerButton.material.dispose();
@@ -796,65 +988,71 @@ export default function Model({
       }
       planeGeometry.dispose();
       glowTexture?.dispose();
-      legendMask?.dispose();
       resetPointerCursor();
     };
-  }, [glowTexture, keyData, legendMask, planeGeometry, powerButton]);
+  }, [glowTexture, keyboard, planeGeometry, powerButton]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const time = clock.elapsedTime;
+    const now = performance.now();
     const isOn = poweredRef.current;
-    // Smoothly morph keyboard RGB hue to match the active studio theme.
+
     keyHueCurrentRef.current = THREE.MathUtils.damp(
       keyHueCurrentRef.current,
       keyHueTargetRef.current,
       4.5,
       dt,
     );
-    const hue = (keyHueCurrentRef.current + Math.sin(time * 0.3) * 0.025 + 1) % 1;
+    const hue =
+      (keyHueCurrentRef.current + Math.sin(time * 0.3) * 0.025 + 1) % 1;
 
-    for (const key of keyData) {
-      const target =
-        key.held || key.touched || performance.now() < key.pressedUntil ? 1 : 0;
-      key.press = THREE.MathUtils.damp(
-        key.press,
-        target,
-        target > key.press ? 34 : 18,
-        dt,
-      );
-      key.hover = THREE.MathUtils.damp(key.hover, key.hovered ? 1 : 0, 16, dt);
-      key.flash = Math.max(0, key.flash - dt * 2.8);
-
-      if (key.mesh) {
-        key.mesh.position.z = key.baseZ - key.press * KEY_TRAVEL;
+    if (keyboard) {
+      const { keys, uniforms } = keyboard;
+      uniforms.uKeyTime.value = time;
+      uniforms.uKeyPowered.value = isOn ? 1 : 0;
+      if (isOn) {
+        uniforms.uKeyColorLow.value.setHSL(hue, 0.95, 0.485);
+        uniforms.uKeyColorHigh.value.setHSL(hue, 0.95, 0.555);
       }
 
-      if (!isOn) {
-        key.material.emissive.setRGB(0, 0, 0);
-        key.material.emissiveIntensity = 0;
-        continue;
-      }
+      const states = uniforms.uKeyState.value;
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const target =
+          key.held || key.touched || now < key.pressedUntil ? 1 : 0;
+        if (target !== 0 || key.press > 0.0005) {
+          key.press = THREE.MathUtils.damp(
+            key.press,
+            target,
+            target > key.press ? 34 : 18,
+            dt,
+          );
+          if (target === 0 && key.press < 0.0005) key.press = 0;
+        }
+        const hoverTarget = key.hovered ? 1 : 0;
+        if (hoverTarget !== 0 || key.hover > 0.0005) {
+          key.hover = THREE.MathUtils.damp(key.hover, hoverTarget, 16, dt);
+          if (hoverTarget === 0 && key.hover < 0.0005) key.hover = 0;
+        }
+        if (key.flash > 0) {
+          key.flash = Math.max(0, key.flash - dt * 2.8);
+        }
 
-      const shimmer =
-        0.52 + Math.sin(time * 0.9 + key.wavePhase * 7) * 0.035;
-      scratchColor.setHSL(hue, 0.95, shimmer);
-      if (key.flash > 0) {
-        scratchColor.lerp(white, Math.min(1, key.flash) * 0.8);
+        const slot = states[i];
+        slot.x = key.press;
+        slot.y = key.flash;
+        slot.z =
+          1.35 +
+          key.hover * 0.5 +
+          key.press * 1.2 +
+          key.flash * 1.6 +
+          (key.sticky ? 0.6 : 0);
       }
-
-      key.material.emissive.copy(scratchColor);
-      key.material.emissiveIntensity =
-        1.35 +
-        key.hover * 0.5 +
-        key.press * 1.2 +
-        key.flash * 1.6 +
-        (key.sticky ? 0.6 : 0);
     }
 
     if (powerButton) {
-      const powerDown =
-        powerButton.pressed || performance.now() < powerButton.pressedUntil;
+      const powerDown = powerButton.pressed || now < powerButton.pressedUntil;
       const target = powerDown || powerButton.hovered ? 1 : 0;
       powerButton.press = THREE.MathUtils.damp(
         powerButton.press,
@@ -897,18 +1095,23 @@ export default function Model({
         powerButton.glowMaterial.opacity = 0.04 + standby * 0.05;
       }
     }
-
-    if (rgbLight.current) {
-      rgbLight.current.color.setHSL(hue, 0.85, 0.5);
-      rgbLight.current.intensity = isOn ? 2.2 : 0;
-    }
   });
 
-  const setKeyHovered = (key: KeyRuntime, next: boolean) => {
-    if (key.hovered === next) return;
-    key.hovered = next;
-    if (next) pushPointerCursor();
-    else popPointerCursor();
+  const setHoveredKeyIndex = (nextIdx: number) => {
+    const prevIdx = hoveredKeyIndexRef.current;
+    if (prevIdx === nextIdx || !keyboard) return;
+    if (prevIdx >= 0 && keyboard.keys[prevIdx]) {
+      keyboard.keys[prevIdx].hovered = false;
+    }
+    if (nextIdx >= 0 && keyboard.keys[nextIdx]) {
+      keyboard.keys[nextIdx].hovered = true;
+    }
+    if (prevIdx < 0 && nextIdx >= 0) {
+      pushPointerCursor();
+    } else if (prevIdx >= 0 && nextIdx < 0) {
+      popPointerCursor();
+    }
+    hoveredKeyIndexRef.current = nextIdx;
   };
 
   const setPowerHovered = (next: boolean) => {
@@ -963,22 +1166,37 @@ export default function Model({
           }}
         />
 
-        {keyData.map((key) => (
+        {keyboard && (
           <mesh
-            key={key.name}
-            ref={(mesh) => {
-              key.mesh = mesh;
+            name="MergedKeyboard"
+            geometry={keyboard.geometry}
+            material={keyboard.material}
+            onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+              event.stopPropagation();
+              const faceIdx = event.faceIndex;
+              if (faceIdx == null || faceIdx < 0) return;
+              setHoveredKeyIndex(keyboard.faceToKey[faceIdx] ?? -1);
             }}
-            name={`Key_${key.name}`}
-            frustumCulled={false}
-            geometry={key.geometry}
-            material={key.material}
-            position={key.position}
+            onPointerOut={(event: ThreeEvent<PointerEvent>) => {
+              event.stopPropagation();
+              setHoveredKeyIndex(-1);
+              if (touchedKeyIndexRef.current >= 0) {
+                const k = keyboard.keys[touchedKeyIndexRef.current];
+                if (k) k.touched = false;
+                touchedKeyIndexRef.current = -1;
+              }
+            }}
             onPointerDown={(event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation();
+              const faceIdx = event.faceIndex;
+              if (faceIdx == null || faceIdx < 0) return;
+              const keyIdx = keyboard.faceToKey[faceIdx];
+              const key = keyboard.keys[keyIdx];
+              if (!key) return;
               key.touched = true;
               key.flash = 1;
               key.pressedUntil = performance.now() + PRESS_HOLD_MS;
+              touchedKeyIndexRef.current = keyIdx;
               playKeyClick(key.wavePhase - 0.5);
               if (!poweredRef.current) {
                 onPowerToggleRef.current();
@@ -992,26 +1210,20 @@ export default function Model({
             }}
             onPointerUp={(event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation();
-              key.touched = false;
-            }}
-            onPointerOver={(event: ThreeEvent<PointerEvent>) => {
-              event.stopPropagation();
-              setKeyHovered(key, true);
-            }}
-            onPointerOut={(event: ThreeEvent<PointerEvent>) => {
-              event.stopPropagation();
-              setKeyHovered(key, false);
-              key.touched = false;
+              if (touchedKeyIndexRef.current >= 0) {
+                const k = keyboard.keys[touchedKeyIndexRef.current];
+                if (k) k.touched = false;
+                touchedKeyIndexRef.current = -1;
+              }
             }}
           />
-        ))}
+        )}
 
         {powerButton && (
           <>
             <mesh
               ref={powerMesh}
               name="PowerButton"
-              frustumCulled={false}
               geometry={powerButton.geometry}
               material={powerButton.material}
               position={powerButton.position}
@@ -1065,18 +1277,11 @@ export default function Model({
             />
           </>
         )}
-
-        <pointLight
-          ref={rgbLight}
-          position={[0, 0.32, 0.5]}
-          color="#ffffff"
-          intensity={0}
-          distance={7}
-          decay={2}
-        />
       </group>
     </group>
   );
 }
+
+export default memo(LaptopG14Model);
 
 useGLTF.preload(MODEL_URL);

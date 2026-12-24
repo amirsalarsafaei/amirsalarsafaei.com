@@ -27,9 +27,11 @@ export default function StudioEnvironment({
     const build = () => {
       target?.dispose();
       const pmrem = new THREE.PMREMGenerator(gl);
-      target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      const envScene = new RoomEnvironment();
+      target = pmrem.fromScene(envScene, 0.04);
       scene.environment = target.texture;
       scene.environmentIntensity = intensity;
+      envScene.dispose();
       pmrem.dispose();
     };
 

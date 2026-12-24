@@ -2,7 +2,7 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 import "./screen.scss";
@@ -19,12 +19,14 @@ const SCREEN_NORMAL = new THREE.Vector3(
 );
 const TO_CAMERA = new THREE.Vector3();
 
-export default function Screen({
+function Screen({
   powered = true,
+  hidden = false,
   isFocusedView = false,
   onExpandTerminal,
 }: {
   powered?: boolean;
+  hidden?: boolean;
   isFocusedView?: boolean;
   onExpandTerminal?: () => void;
 }) {
@@ -72,7 +74,7 @@ export default function Screen({
   // flickers at grazing angles when rays clip the laptop lid bezel.
   useFrame(({ camera }) => {
     const el = blockRef.current;
-    if (!el) return;
+    if (!el || hidden) return;
     TO_CAMERA.copy(camera.position).sub(SCREEN_POS);
     const frontFacing = TO_CAMERA.dot(SCREEN_NORMAL) >= 0;
     if (frontFacing !== visibleRef.current) {
@@ -103,6 +105,8 @@ export default function Screen({
       e.stopPropagation();
     }
   };
+
+  if (hidden) return null;
 
   return (
     <Html
@@ -157,3 +161,5 @@ export default function Screen({
     </Html>
   );
 }
+
+export default memo(Screen);

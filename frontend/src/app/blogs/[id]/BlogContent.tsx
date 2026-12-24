@@ -18,36 +18,48 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 function ReadingProgressBar() {
-  const [progress, setProgress] = useState(0);
+  const fillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const scroller = document.querySelector<HTMLElement>(".pageContent");
-    const update = () => {
+    let rafId = 0;
+
+    const apply = () => {
+      rafId = 0;
+      const el = fillRef.current;
+      if (!el) return;
+      let ratio = 0;
       if (scroller) {
         const max = scroller.scrollHeight - scroller.clientHeight;
-        setProgress(max > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / max)) : 0);
+        ratio = max > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / max)) : 0;
       } else {
-        const max =
-          document.documentElement.scrollHeight - window.innerHeight;
-        setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       }
+      el.style.transform = `scaleX(${ratio})`;
     };
 
-    update();
+    const schedule = () => {
+      if (!rafId) rafId = requestAnimationFrame(apply);
+    };
+
+    apply();
     const target = scroller ?? window;
-    target.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    target.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
     return () => {
-      target.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      if (rafId) cancelAnimationFrame(rafId);
+      target.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
     };
   }, []);
 
   return (
     <div className={styles.progressTrack} aria-hidden>
       <div
+        ref={fillRef}
         className={styles.progressFill}
-        style={{ transform: `scaleX(${progress})` }}
+        style={{ transform: "scaleX(0)" }}
       />
     </div>
   );

@@ -40,18 +40,23 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-// Isolated in its own component so 1Hz ticks do not re-render scrollback.
-function Clock() {
+// Isolated in its own component so ticks do not re-render scrollback.
+// When the 3D laptop is zoomed out, update once per minute instead of 1Hz so
+// WebKit does not re-rasterize the 1225x780 CSS3D layer every second.
+function Clock({ live }: { live: boolean }) {
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), live ? 1000 : 30000);
     return () => clearInterval(timer);
-  }, []);
+  }, [live]);
 
   return (
     <span className="tmux-status-item">
-      {pad(now.getHours())}:{pad(now.getMinutes())}:{pad(now.getSeconds())}
+      {live
+        ? `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+        : `${pad(now.getHours())}:${pad(now.getMinutes())}`}
     </span>
   );
 }
@@ -159,7 +164,7 @@ export default function Tmux({
           {focused ? "INSERT" : "NAV · click to type"}
         </span>
         <span className="tmux-status-item">tty1</span>
-        <Clock />
+        <Clock live={focused || isFocusedView || isExpanded} />
       </div>
     </div>
   );

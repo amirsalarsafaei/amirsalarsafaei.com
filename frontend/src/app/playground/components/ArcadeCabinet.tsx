@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -488,14 +488,23 @@ function SnakeCrtScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [active, enqueueDirection, handlePrimaryAction, onExit, togglePause]);
 
-  const { ctx, texture, vignette } = useMemo(() => {
+  const { ctx, texture, overlayCanvas } = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = CANVAS_W;
     canvas.height = CANVAS_H;
     const context = canvas.getContext("2d");
-    let vig: CanvasGradient | null = null;
-    if (context) {
-      vig = context.createRadialGradient(
+
+    // Pre-render CRT scanlines + radial vignette once onto an offscreen layer.
+    const overlay = document.createElement("canvas");
+    overlay.width = CANVAS_W;
+    overlay.height = CANVAS_H;
+    const octx = overlay.getContext("2d");
+    if (octx) {
+      octx.fillStyle = "rgba(0, 0, 0, 0.2)";
+      for (let y = 0; y < CANVAS_H; y += 3) {
+        octx.fillRect(0, y, CANVAS_W, 1);
+      }
+      const vig = octx.createRadialGradient(
         CANVAS_W / 2,
         CANVAS_H / 2,
         CANVAS_H * 0.38,
@@ -505,12 +514,49 @@ function SnakeCrtScreen({
       );
       vig.addColorStop(0, "rgba(0, 0, 0, 0)");
       vig.addColorStop(1, "rgba(0, 0, 0, 0.42)");
+      octx.fillStyle = vig;
+      octx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     }
+
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    return { ctx: context, texture: tex, vignette: vig };
+    return { ctx: context, texture: tex, overlayCanvas: overlay };
   }, []);
+
+  // Pre-render backdrop + pixel grid whenever the theme's grid stroke changes.
+  const bgCanvas = useMemo(() => {
+    const bg = document.createElement("canvas");
+    bg.width = CANVAS_W;
+    bg.height = CANVAS_H;
+    const bctx = bg.getContext("2d");
+    if (bctx) {
+      const boardW = GRID_W * CELL;
+      const boardH = GRID_H * CELL;
+      bctx.fillStyle = "#030907";
+      bctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      bctx.fillStyle = "#05100c";
+      bctx.fillRect(PAD_X, PAD_Y, boardW, boardH);
+
+      bctx.strokeStyle = gridStroke;
+      bctx.lineWidth = 1;
+      bctx.beginPath();
+      for (let x = 0; x <= GRID_W; x++) {
+        bctx.moveTo(PAD_X + x * CELL + 0.5, PAD_Y);
+        bctx.lineTo(PAD_X + x * CELL + 0.5, PAD_Y + boardH);
+      }
+      for (let y = 0; y <= GRID_H; y++) {
+        bctx.moveTo(PAD_X, PAD_Y + y * CELL + 0.5);
+        bctx.lineTo(PAD_X + boardW, PAD_Y + y * CELL + 0.5);
+      }
+      bctx.stroke();
+    }
+    return bg;
+  }, [gridStroke]);
+
+  const attractSnakeRef = useRef<Cell[]>(
+    Array.from({ length: 9 }, () => ({ x: 0, y: 0 })),
+  );
 
   useEffect(() => () => texture.dispose(), [texture]);
 
@@ -608,18 +654,21 @@ function SnakeCrtScreen({
       }
     }
 
-    // Update eat particles.
-    if (particlesRef.current.length > 0) {
-      particlesRef.current = particlesRef.current.filter((p) => {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.life -= dt * 2.6;
-        return p.life > 0;
-      });
+    // Update eat particles in place (no per-frame array allocation).
+    const particles = particlesRef.current;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt * 2.6;
+      if (p.life <= 0) {
+        particles[i] = particles[particles.length - 1];
+        particles.pop();
+      }
     }
 
-    // Throttle canvas repaints: 30fps when active, 10fps in attract mode.
-    const minInterval = active ? 1 / 30 : 1 / 10;
+    // Throttle canvas repaints: 30fps when active, 5fps in idle attract mode.
+    const minInterval = active ? 1 / 30 : 1 / 5;
     if (!ctx || t - lastDrawRef.current < minInterval) return;
     lastDrawRef.current = t;
 
@@ -628,31 +677,11 @@ function SnakeCrtScreen({
       attractStepRef.current = (attractStepRef.current + 1) % ATTRACT_PATH.length;
     }
 
-    // Deep CRT backdrop
-    ctx.fillStyle = "#030907";
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Subtle phosphor board backing
     const boardW = GRID_W * CELL;
     const boardH = GRID_H * CELL;
-    ctx.fillStyle = "#05100c";
-    ctx.fillRect(PAD_X, PAD_Y, boardW, boardH);
 
-    // Faint pixel grid
-    ctx.strokeStyle = gridStroke;
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= GRID_W; x++) {
-      ctx.beginPath();
-      ctx.moveTo(PAD_X + x * CELL + 0.5, PAD_Y);
-      ctx.lineTo(PAD_X + x * CELL + 0.5, PAD_Y + boardH);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= GRID_H; y++) {
-      ctx.beginPath();
-      ctx.moveTo(PAD_X, PAD_Y + y * CELL + 0.5);
-      ctx.lineTo(PAD_X + boardW, PAD_Y + y * CELL + 0.5);
-      ctx.stroke();
-    }
+    // Blit pre-rendered CRT backdrop + pixel grid in one call.
+    ctx.drawImage(bgCanvas, 0, 0);
 
     // Crisp outer board border
     ctx.strokeStyle = phase === "gameover" ? "rgba(255, 77, 109, 0.7)" : primary;
@@ -689,30 +718,32 @@ function SnakeCrtScreen({
     );
 
     // Select snake & food to render (attract loop vs live game).
-    const renderSnake: Cell[] =
-      phase === "attract"
-        ? Array.from(
-            { length: 9 },
-            (_, i) =>
-              ATTRACT_PATH[
-                (attractStepRef.current - i + ATTRACT_PATH.length) %
-                  ATTRACT_PATH.length
-              ],
-          )
-        : snakeRef.current;
+    let renderSnake: Cell[];
+    if (phase === "attract") {
+      const buf = attractSnakeRef.current;
+      const step = attractStepRef.current;
+      const len = ATTRACT_PATH.length;
+      for (let i = 0; i < buf.length; i++) {
+        buf[i] = ATTRACT_PATH[(step - i + len) % len];
+      }
+      renderSnake = buf;
+    } else {
+      renderSnake = snakeRef.current;
+    }
 
     const renderFood: Cell =
       phase === "attract"
         ? ATTRACT_PATH[(attractStepRef.current + 9) % ATTRACT_PATH.length]
         : foodRef.current;
 
-    // Pulsing neon food apple
+    // Pulsing neon food apple (fast translucent halo replaces slow CPU shadowBlur).
     const pulse = 0.34 + Math.sin(t * 7.5) * 0.07;
     const foodCx = PAD_X + renderFood.x * CELL + CELL / 2;
     const foodCy = PAD_Y + renderFood.y * CELL + CELL / 2;
-    ctx.save();
-    ctx.shadowColor = "#ff4d6d";
-    ctx.shadowBlur = 14;
+    ctx.fillStyle = "rgba(255, 77, 109, 0.28)";
+    ctx.beginPath();
+    ctx.arc(foodCx, foodCy, CELL * (pulse + 0.24), 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#ff4d6d";
     ctx.beginPath();
     ctx.arc(foodCx, foodCy, CELL * pulse, 0, Math.PI * 2);
@@ -721,7 +752,6 @@ function SnakeCrtScreen({
     ctx.beginPath();
     ctx.arc(foodCx - 2.5, foodCy - 2.5, CELL * 0.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
 
     // Snake segments
     for (let i = renderSnake.length - 1; i >= 0; i--) {
@@ -732,33 +762,32 @@ function SnakeCrtScreen({
       const sw = CELL - 4;
       const sh = CELL - 4;
 
-      ctx.save();
       if (isHead) {
-        ctx.shadowColor = accent;
-        ctx.shadowBlur = 12;
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = accent;
+        ctx.fillRect(sx - 3, sy - 3, sw + 6, sh + 6);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = "#c4ffea";
+        ctx.fillRect(sx, sy, sw, sh);
       } else {
-        const fade = Math.max(0.45, 1 - i * 0.025);
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = Math.max(0.45, 1 - i * 0.025);
         ctx.fillStyle = i % 2 === 0 ? accent : primary;
+        ctx.fillRect(sx, sy, sw, sh);
       }
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.restore();
 
       // Tiny directional eyes on the head
       if (isHead) {
-        const moveDir =
-          phase === "attract"
-            ? (() => {
-                const neck = renderSnake[1];
-                if (!neck) return "right" as Direction;
-                if (seg.x > neck.x) return "right";
-                if (seg.x < neck.x) return "left";
-                if (seg.y > neck.y) return "down";
-                return "up";
-              })()
-            : dirRef.current;
+        let moveDir: Direction = dirRef.current;
+        if (phase === "attract") {
+          const neck = renderSnake[1];
+          if (!neck) moveDir = "right";
+          else if (seg.x > neck.x) moveDir = "right";
+          else if (seg.x < neck.x) moveDir = "left";
+          else if (seg.y > neck.y) moveDir = "down";
+          else moveDir = "up";
+        }
 
+        ctx.globalAlpha = 1;
         ctx.fillStyle = "#03100b";
         const eyeSize = 3;
         if (moveDir === "right") {
@@ -776,15 +805,16 @@ function SnakeCrtScreen({
         }
       }
     }
+    ctx.globalAlpha = 1;
 
     // Eat spark particles
-    for (const p of particlesRef.current) {
-      ctx.save();
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
 
     // In-CRT overlays for Ready / Paused / Game Over
     if (phase === "ready" || phase === "paused" || phase === "gameover") {
@@ -868,16 +898,8 @@ function SnakeCrtScreen({
       ctx.fillText("ESC TO STEP BACK TO ROOM", CANVAS_W / 2, CANVAS_H - 16);
     }
 
-    // Subtle CRT scanlines + radial screen vignette
-    ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
-    for (let y = 0; y < CANVAS_H; y += 3) {
-      ctx.fillRect(0, y, CANVAS_W, 1);
-    }
-
-    if (vignette) {
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
+    // Blit pre-rendered CRT scanlines + radial screen vignette in one call.
+    ctx.drawImage(overlayCanvas, 0, 0);
 
     texture.needsUpdate = true;
   });
@@ -890,7 +912,7 @@ function SnakeCrtScreen({
   );
 }
 
-export default function ArcadeCabinet({
+function ArcadeCabinet({
   theme = "emerald",
   active = false,
   onActivate,
@@ -917,8 +939,6 @@ export default function ArcadeCabinet({
     const mats: THREE.Material[] = [];
     clone.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
-      child.castShadow = true;
-      child.receiveShadow = true;
       const tintMaterial = (mat: THREE.Material) => {
         const next = mat.clone();
         if (next instanceof THREE.MeshStandardMaterial) {
@@ -1005,9 +1025,9 @@ export default function ArcadeCabinet({
       <primitive object={model} scale={CABINET_SCALE} />
 
       {/* Grounded matte plinth so the cabinet anchors cleanly onto the studio mat */}
-      <mesh position={[0, 0.08, 0.35]} receiveShadow>
+      <mesh position={[0, 0.08, 0.35]}>
         <boxGeometry args={[6.4, 0.16, 8.2]} />
-        <meshStandardMaterial color="#0a120f" roughness={0.8} metalness={0.3} />
+        <meshLambertMaterial color="#0a120f" />
       </mesh>
       <mesh position={[0, 0.17, 4.42]}>
         <boxGeometry args={[6.2, 0.04, 0.08]} />
@@ -1051,17 +1071,22 @@ export default function ArcadeCabinet({
         <meshBasicMaterial map={marqueeTex} toneMapped={false} />
       </mesh>
 
-      {/* Dynamic CRT glow onto the surrounding floor & cabinet */}
-      <pointLight
-        ref={lightRef}
-        position={[0, 6.2, 3.8]}
-        color={palette.bright}
-        intensity={12}
-        distance={18}
-        decay={2}
-      />
+      {/* Dynamic CRT glow only when actively focused on the arcade cabinet so
+          idle room views avoid an extra scene-wide point light per fragment. */}
+      {active && (
+        <pointLight
+          ref={lightRef}
+          position={[0, 6.2, 3.8]}
+          color={palette.bright}
+          intensity={14}
+          distance={18}
+          decay={2}
+        />
+      )}
     </group>
   );
 }
+
+export default memo(ArcadeCabinet);
 
 useGLTF.preload(MODEL_URL);

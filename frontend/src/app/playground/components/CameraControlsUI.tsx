@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
 import {
   FaCube,
   FaDesktop,
@@ -187,4 +187,4 @@ const CameraControlsUI: React.FC<CameraControlsUIProps> = ({
   );
 };
 
-export default CameraControlsUI;
+export default memo(CameraControlsUI);

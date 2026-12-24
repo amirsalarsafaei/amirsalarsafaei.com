@@ -7,6 +7,7 @@ import FerrisCrab from "@/models/FerrisCrab";
 
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import {
+  memo,
   Suspense,
   useRef,
   useEffect,
@@ -144,42 +145,99 @@ function getPresetPose(
 
 // Browsers stop requestAnimationFrame for hidden tabs, so the first frame
 // after the tab comes back carries the whole hidden duration as its delta —
-// animations snap and anything doing time integration lurches.
-function SceneLifecycle() {
+// animations snap and anything doing time integration lurches. Also pauses
+// WebGL while the full-screen 2D terminal covers the canvas, and steps down
+// DPR if sustained frame times indicate GPU pressure.
+function SceneLifecycle({
+  paused,
+  maxDpr,
+  onDprChange,
+}: {
+  paused: boolean;
+  maxDpr: number;
+  onDprChange: (next: number) => void;
+}) {
   const clock = useThree((state) => state.clock);
   const setFrameloop = useThree((state) => state.setFrameloop);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
+  const dprRef = useRef(maxDpr);
+  const slowAccumRef = useRef(0);
+  const fastAccumRef = useRef(0);
 
   useEffect(() => {
-    const resume = () => {
-      clock.oldTime = performance.now();
-      setFrameloop("always");
-    };
-    const suspend = () => setFrameloop("never");
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") suspend();
-      else resume();
+    dprRef.current = maxDpr;
+    slowAccumRef.current = 0;
+    fastAccumRef.current = 0;
+  }, [maxDpr]);
+
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === "hidden" || pausedRef.current) {
+        setFrameloop("never");
+      } else {
+        clock.oldTime = performance.now();
+        setFrameloop("always");
+      }
     };
 
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", resume);
-    window.addEventListener("pageshow", resume);
-    onVisibility();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    sync();
 
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", resume);
-      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
       setFrameloop("always");
     };
-  }, [clock, setFrameloop]);
+  }, [clock, setFrameloop, paused]);
+
+  useFrame((_, delta) => {
+    // Ignore tab-switch spikes; track sustained slow/fast frames for adaptive DPR.
+    if (delta > 0.2) return;
+    if (delta > 1 / 34) {
+      slowAccumRef.current += delta;
+      fastAccumRef.current = 0;
+      if (slowAccumRef.current > 1.2 && dprRef.current > 1) {
+        const next = Math.max(1, Number((dprRef.current - 0.25).toFixed(2)));
+        dprRef.current = next;
+        slowAccumRef.current = 0;
+        onDprChange(next);
+      }
+    } else if (delta < 1 / 52 && dprRef.current < maxDpr) {
+      fastAccumRef.current += delta;
+      slowAccumRef.current = 0;
+      if (fastAccumRef.current > 3.5) {
+        const next = Math.min(
+          maxDpr,
+          Number((dprRef.current + 0.25).toFixed(2)),
+        );
+        dprRef.current = next;
+        fastAccumRef.current = 0;
+        onDprChange(next);
+      }
+    } else {
+      slowAccumRef.current = Math.max(0, slowAccumRef.current - delta * 0.5);
+    }
+  });
 
   return null;
 }
 
-// A soft radial wash painted on the back wall.
-function BackdropGlow() {
+// A soft radial wash painted on the back wall; tinted dynamically by theme so
+// it replaces multiple expensive point lights along the back wall.
+const BackdropGlow = memo(function BackdropGlow({
+  color,
+  wallWash,
+}: {
+  color: string;
+  wallWash: string;
+}) {
   const texture = useMemo(() => {
-    const size = 512;
+    const size = 256;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
@@ -193,10 +251,10 @@ function BackdropGlow() {
       size * 0.55,
       size * 0.5,
     );
-    gradient.addColorStop(0, "rgba(67, 217, 173, 0.42)");
-    gradient.addColorStop(0.38, "rgba(28, 76, 63, 0.28)");
-    gradient.addColorStop(0.75, "rgba(10, 28, 23, 0.1)");
-    gradient.addColorStop(1, "rgba(3, 9, 7, 0)");
+    gradient.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    gradient.addColorStop(0.38, "rgba(255, 255, 255, 0.52)");
+    gradient.addColorStop(0.75, "rgba(255, 255, 255, 0.16)");
+    gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, size, size);
     const map = new THREE.CanvasTexture(canvas);
@@ -209,30 +267,44 @@ function BackdropGlow() {
   if (!texture) return null;
 
   return (
-    <mesh position={[0, 18, -69.85]}>
-      <planeGeometry args={[134, 42]} />
-      <meshBasicMaterial
-        map={texture}
-        transparent
-        opacity={0.55}
-        depthWrite={false}
-      />
-    </mesh>
+    <group>
+      <mesh position={[0, 18, -69.85]}>
+        <planeGeometry args={[136, 42]} />
+        <meshBasicMaterial
+          map={texture}
+          color={wallWash}
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, 14, -69.8]}>
+        <planeGeometry args={[84, 32]} />
+        <meshBasicMaterial
+          map={texture}
+          color={color}
+          transparent
+          opacity={0.28}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+    </group>
   );
-}
+});
 
 // Subtle low-profile studio mat framing the hero laptop and mascots so they
 // feel grounded on the floor grid rather than floating over raw lines.
-function WorkspaceMat({ accent }: { accent: string }) {
+const WorkspaceMat = memo(function WorkspaceMat({
+  accent,
+}: {
+  accent: string;
+}) {
   return (
     <group position={[0, 0.03, -4.2]}>
-      <mesh receiveShadow>
+      <mesh>
         <boxGeometry args={[42, 0.06, 21]} />
-        <meshStandardMaterial
-          color="#0e1714"
-          roughness={0.88}
-          metalness={0.08}
-        />
+        <meshLambertMaterial color="#0e1714" />
       </mesh>
       <mesh position={[0, 0.035, 10.52]}>
         <boxGeometry args={[42.12, 0.03, 0.08]} />
@@ -244,9 +316,9 @@ function WorkspaceMat({ accent }: { accent: string }) {
       </mesh>
     </group>
   );
-}
+});
 
-function DustMotes({ count = 90 }: { count?: number }) {
+const DustMotes = memo(function DustMotes({ count = 80 }: { count?: number }) {
   const pointsRef = useRef<THREE.Points>(null);
 
   const positions = useMemo(() => {
@@ -279,9 +351,15 @@ function DustMotes({ count = 90 }: { count?: number }) {
       />
     </points>
   );
-}
+});
 
-function ScreenGlow({ powered, color }: { powered: boolean; color: string }) {
+const ScreenGlow = memo(function ScreenGlow({
+  powered,
+  color,
+}: {
+  powered: boolean;
+  color: string;
+}) {
   const lightRef = useRef<THREE.PointLight>(null);
   const current = useRef(0);
 
@@ -289,7 +367,7 @@ function ScreenGlow({ powered, color }: { powered: boolean; color: string }) {
     if (!lightRef.current) return;
     const t = clock.getElapsedTime();
     const target = powered
-      ? 7.5 + Math.sin(t * 2.1) * 0.55 + Math.sin(t * 5.7) * 0.18
+      ? 9.5 + Math.sin(t * 2.1) * 0.55 + Math.sin(t * 5.7) * 0.18
       : 0;
     current.current = THREE.MathUtils.damp(current.current, target, 6, delta);
     lightRef.current.intensity = current.current;
@@ -298,30 +376,31 @@ function ScreenGlow({ powered, color }: { powered: boolean; color: string }) {
   return (
     <pointLight
       ref={lightRef}
-      position={[0, 6.4, -6.1]}
+      position={[0, 6.4, -5.8]}
       color={color}
       intensity={0}
-      distance={24}
+      distance={28}
       decay={2}
     />
   );
-}
+});
 
 interface ViewRequest {
   view: PlaygroundViewId;
   nonce: number;
 }
 
-const Controls = ({
+const Controls = memo(function Controls({
   viewRequest,
+  isMobile,
   onUserOrbit,
 }: {
   viewRequest: ViewRequest;
+  isMobile: boolean;
   onUserOrbit: () => void;
-}) => {
+}) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
-  const isMobile = useIsMobile();
 
   const animatingRef = useRef(false);
   const desiredPosRef = useRef(new THREE.Vector3(...desktopPosition));
@@ -443,7 +522,7 @@ const Controls = ({
       rotateSpeed={0.58}
     />
   );
-};
+});
 
 const HOTKEY_VIEWS: Record<string, PlaygroundViewId> = {
   "1": "default",
@@ -456,6 +535,171 @@ const HOTKEY_VIEWS: Record<string, PlaygroundViewId> = {
   "8": "arcade",
   "0": "default",
 };
+
+const PlaygroundCanvas = memo(function PlaygroundCanvas({
+  isMobile,
+  theme,
+  laptopPowered,
+  terminalExpanded,
+  activeView,
+  viewRequest,
+  arcadeActive,
+  arcadeSignal,
+  onTogglePower,
+  onEnterArcade,
+  onExitArcade,
+  onArcadeHudUpdate,
+  onExpandTerminal,
+  onUserOrbit,
+}: {
+  isMobile: boolean;
+  theme: StudioThemeId;
+  laptopPowered: boolean;
+  terminalExpanded: boolean;
+  activeView: string;
+  viewRequest: ViewRequest;
+  arcadeActive: boolean;
+  arcadeSignal: { action: ArcadeControlAction; nonce: number } | null;
+  onTogglePower: () => void;
+  onEnterArcade: () => void;
+  onExitArcade: () => void;
+  onArcadeHudUpdate: (state: ArcadeHudState) => void;
+  onExpandTerminal: () => void;
+  onUserOrbit: () => void;
+}) {
+  const maxDpr = isMobile ? 1.5 : 2;
+  const [dpr, setDpr] = useState<number>(maxDpr);
+
+  useEffect(() => {
+    setDpr(maxDpr);
+  }, [maxDpr]);
+
+  const palette = STUDIO_THEMES[theme];
+  const screenFocusedView = activeView === "screen" || activeView === "keyboard";
+
+  return (
+    <Canvas
+      className="playground"
+      dpr={[1, dpr]}
+      gl={{
+        antialias: true,
+        powerPreference: "high-performance",
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 0.96,
+      }}
+      camera={{
+        position: isMobile ? mobilePosition : desktopPosition,
+        fov: 45,
+      }}
+      onPointerMissed={() => emitLaptopFocus(false)}
+    >
+      <Suspense fallback={null}>
+        <SceneLifecycle
+          paused={terminalExpanded}
+          maxDpr={maxDpr}
+          onDprChange={setDpr}
+        />
+        <fog attach="fog" args={["#07100d", 85, 250]} />
+        <ambientLight color={"#d7e6e0"} intensity={0.28} />
+        <hemisphereLight args={["#73998c", "#1e2b26", 0.45]} />
+        <RoomStructure />
+        <RoomProps theme={theme} />
+        <BackdropGlow color={palette.primary} wallWash={palette.wallWash} />
+        <DustMotes count={isMobile ? 45 : 85} />
+        <StudioEnvironment intensity={0.45} />
+
+        {/* Key — warm, high front-right */}
+        <directionalLight
+          position={[16, 28, 20]}
+          intensity={1.95}
+          color="#fff1dd"
+        />
+        {/* Fill — soft and cool from the front-left */}
+        <directionalLight
+          position={[-18, 14, 12]}
+          intensity={0.68}
+          color="#7fb6d9"
+        />
+        {/* Rim — theme accent from behind, separates silhouettes from the room */}
+        <directionalLight
+          position={[0, 18, -30]}
+          intensity={1.08}
+          color={palette.rim}
+        />
+
+        <group position={[0, 0, 0]}>
+          <WorkspaceMat accent={palette.primary} />
+          <Grid
+            position={[0, 0.1, 0]}
+            args={[75, 75]}
+            cellSize={0.5}
+            cellThickness={0.5}
+            cellColor="#0e2933"
+            sectionSize={2}
+            sectionThickness={1}
+            sectionColor="#164452"
+            fadeDistance={100}
+            fadeStrength={1.15}
+            followCamera={false}
+            infiniteGrid={true}
+          />
+          {/* Baked once (frames={1}) so contact shadows never re-render the
+              entire scene every animation frame. */}
+          <ContactShadows
+            position={[0, 0.08, 0]}
+            frames={1}
+            opacity={0.52}
+            scale={50}
+            blur={2.4}
+            far={20}
+            resolution={isMobile ? 256 : 512}
+            color="#000000"
+          />
+        </group>
+
+        <LaptopG14Model
+          scale={5}
+          powered={laptopPowered}
+          keyHue={palette.keyHue}
+          isMobile={isMobile}
+          onPowerToggle={onTogglePower}
+        />
+        <ScreenGlow powered={laptopPowered} color={palette.bright} />
+        <AnimatedGopherModel
+          scale={3}
+          rotation={[0, 0.5, 0]}
+          position={[-11.8, 5.9, -10.8]}
+        />
+        <Tux scale={0.12} position={[12, 0, -10]} rotation={[0, -0.5, 0]} />
+        <MeshConsole theme={theme} active={activeView === "mesh"} />
+        <ArcadeCabinet
+          theme={theme}
+          active={arcadeActive}
+          onActivate={onEnterArcade}
+          onExit={onExitArcade}
+          onHudUpdate={onArcadeHudUpdate}
+          controlSignal={arcadeSignal}
+        />
+        <FerrisCrab
+          scale={11}
+          position={[-10.6, 0, 0.4]}
+          rotation={[0, 0.7, 0]}
+        />
+        <Screen
+          powered={laptopPowered && !terminalExpanded}
+          hidden={terminalExpanded}
+          isFocusedView={screenFocusedView}
+          onExpandTerminal={onExpandTerminal}
+        />
+        <Controls
+          viewRequest={viewRequest}
+          isMobile={isMobile}
+          onUserOrbit={onUserOrbit}
+        />
+      </Suspense>
+    </Canvas>
+  );
+});
 
 function PlaygroundContent() {
   const isMobile = useIsMobile();
@@ -481,7 +725,16 @@ function PlaygroundContent() {
   const arcadeSignalNonceRef = useRef(0);
   const [terminalExpanded, setTerminalExpanded] = useState(false);
 
-  const palette = STUDIO_THEMES[theme];
+  const handleTogglePower = useCallback(() => {
+    setLaptopPowered((on) => !on);
+  }, []);
+
+  const handleExpandTerminal = useCallback(() => {
+    setArcadeActive(false);
+    setArcadeSignal(null);
+    setLaptopPowered(true);
+    setTerminalExpanded(true);
+  }, []);
 
   const handleViewChange = useCallback((view: PlaygroundViewId) => {
     setActiveView(view);
@@ -616,12 +869,7 @@ function PlaygroundContent() {
         theme={theme}
         onViewChange={handleViewChange}
         onOpenSnake={enterArcade}
-        onExpandTerminal={() => {
-          setArcadeActive(false);
-          setArcadeSignal(null);
-          setLaptopPowered(true);
-          setTerminalExpanded(true);
-        }}
+        onExpandTerminal={handleExpandTerminal}
         onRunStack={handleRunStack}
         onInjectChaos={handleInjectChaos}
       />
@@ -632,171 +880,27 @@ function PlaygroundContent() {
         soundOn={soundOn}
         theme={theme}
         onViewChange={handleViewChange}
-        onPowerToggle={() => setLaptopPowered((on) => !on)}
+        onPowerToggle={handleTogglePower}
         onSoundToggle={handleSoundToggle}
         onCycleTheme={handleCycleTheme}
       />
 
-      <Canvas
-        className="playground"
-        dpr={[1, 2]}
-        gl={{
-          antialias: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 0.96,
-        }}
-        camera={{
-          position: isMobile ? mobilePosition : desktopPosition,
-          fov: 45,
-        }}
-        onPointerMissed={() => emitLaptopFocus(false)}
-      >
-        <Suspense fallback={null}>
-          <SceneLifecycle />
-          <fog attach="fog" args={["#07100d", 85, 250]} />
-          <ambientLight color={"#d7e6e0"} intensity={0.18} />
-          <hemisphereLight args={["#6b8b80", "#1e2b26", 0.3]} />
-          <RoomStructure />
-          <RoomProps theme={theme} />
-          <BackdropGlow />
-          <DustMotes />
-          <StudioEnvironment intensity={0.42} />
-
-          {/* Key — warm, high front-right */}
-          <directionalLight
-            position={[16, 28, 20]}
-            intensity={1.35}
-            color="#fff1dd"
-          />
-          {/* Fill — soft and cool from the front-left */}
-          <directionalLight
-            position={[-18, 14, 12]}
-            intensity={0.44}
-            color="#7fb6d9"
-          />
-          {/* Rim — theme accent from behind, separates silhouettes from the room */}
-          <directionalLight
-            position={[0, 18, -30]}
-            intensity={0.72}
-            color={palette.rim}
-          />
-          {/* Soft overhead fill */}
-          <pointLight
-            position={[0, 26, 4]}
-            intensity={55}
-            distance={90}
-            decay={2}
-            color="#cfe4dd"
-          />
-          {/* Low colour accents on either side of the room */}
-          <pointLight
-            position={[-38, 10, -14]}
-            intensity={58}
-            distance={90}
-            decay={2}
-            color={palette.primary}
-          />
-          <pointLight
-            position={[38, 10, -18]}
-            intensity={48}
-            distance={90}
-            decay={2}
-            color={palette.secondary}
-          />
-          {/* Wall wash behind the laptop */}
-          <pointLight
-            position={[-36, 20, -58]}
-            intensity={170}
-            distance={90}
-            decay={2}
-            color={palette.wallWash}
-          />
-          <pointLight
-            position={[36, 20, -58]}
-            intensity={170}
-            distance={90}
-            decay={2}
-            color={palette.wallWash}
-          />
-          {/* Pool of light over the laptop and mascots */}
-          <spotLight
-            position={[0, 36, 10]}
-            angle={0.7}
-            penumbra={1}
-            intensity={380}
-            distance={120}
-            decay={2}
-            color="#f3fbf7"
-          />
-
-          <group position={[0, 0, 0]}>
-            <WorkspaceMat accent={palette.primary} />
-            <Grid
-              position={[0, 0.1, 0]}
-              args={[75, 75]}
-              cellSize={0.5}
-              cellThickness={0.5}
-              cellColor="#0e2933"
-              sectionSize={2}
-              sectionThickness={1}
-              sectionColor="#164452"
-              fadeDistance={100}
-              fadeStrength={1.15}
-              followCamera={false}
-              infiniteGrid={true}
-            />
-            {/* Baked once (frames={1}) so contact shadows never re-render the
-                entire scene every animation frame. */}
-            <ContactShadows
-              position={[0, 0.08, 0]}
-              frames={1}
-              opacity={0.52}
-              scale={50}
-              blur={2.4}
-              far={20}
-              resolution={512}
-              color="#000000"
-            />
-          </group>
-
-          <LaptopG14Model
-            scale={5}
-            powered={laptopPowered}
-            keyHue={palette.keyHue}
-            onPowerToggle={() => setLaptopPowered((on) => !on)}
-          />
-          <ScreenGlow powered={laptopPowered} color={palette.bright} />
-          <AnimatedGopherModel
-            scale={3}
-            rotation={[0, 0.5, 0]}
-            position={[-11.8, 5.9, -10.8]}
-          />
-          <Tux scale={0.12} position={[12, 0, -10]} rotation={[0, -0.5, 0]} />
-          <MeshConsole theme={theme} />
-          <ArcadeCabinet
-            theme={theme}
-            active={arcadeActive}
-            onActivate={enterArcade}
-            onExit={exitArcade}
-            onHudUpdate={setArcadeHud}
-            controlSignal={arcadeSignal}
-          />
-          <FerrisCrab
-            scale={11}
-            position={[-10.6, 0, 0.4]}
-            rotation={[0, 0.7, 0]}
-          />
-          <Screen
-            powered={laptopPowered && !terminalExpanded}
-            isFocusedView={activeView === "screen" || activeView === "keyboard"}
-            onExpandTerminal={() => setTerminalExpanded(true)}
-          />
-          <Controls
-            viewRequest={viewRequest}
-            onUserOrbit={handleUserOrbit}
-          />
-        </Suspense>
-      </Canvas>
+      <PlaygroundCanvas
+        isMobile={isMobile}
+        theme={theme}
+        laptopPowered={laptopPowered}
+        terminalExpanded={terminalExpanded}
+        activeView={activeView}
+        viewRequest={viewRequest}
+        arcadeActive={arcadeActive}
+        arcadeSignal={arcadeSignal}
+        onTogglePower={handleTogglePower}
+        onEnterArcade={enterArcade}
+        onExitArcade={exitArcade}
+        onArcadeHudUpdate={setArcadeHud}
+        onExpandTerminal={handleExpandTerminal}
+        onUserOrbit={handleUserOrbit}
+      />
 
       <Loading />
 

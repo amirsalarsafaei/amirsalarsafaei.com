@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import copy from "copy-to-clipboard";
 import {
@@ -152,7 +152,16 @@ function useFps() {
   return fps;
 }
 
-export default function PlaygroundHud({
+function FpsBadge() {
+  const fps = useFps();
+  return (
+    <span className="hud-fps" title="Live WebGL frame rate">
+      {fps} fps
+    </span>
+  );
+}
+
+function PlaygroundHud({
   activeView,
   laptopPowered,
   theme,
@@ -165,7 +174,6 @@ export default function PlaygroundHud({
   const [collapsed, setCollapsed] = useState(false);
   const [sshCopied, setSshCopied] = useState(false);
   const sshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fps = useFps();
   const isQuietView =
     activeView === "screen" ||
     activeView === "keyboard" ||
@@ -270,9 +278,7 @@ export default function PlaygroundHud({
       <aside className="hud-card hud-inspector" aria-label="Scene telemetry">
         <div className="hud-inspector__top">
           <span className="hud-tag">{station.tag}</span>
-          <span className="hud-fps" title="Live WebGL frame rate">
-            {fps} fps
-          </span>
+          <FpsBadge />
         </div>
         <div className="hud-inspector__title">{station.title}</div>
         <p className="hud-inspector__detail">{station.detail}</p>
@@ -329,3 +335,5 @@ export default function PlaygroundHud({
     </div>
   );
 }
+
+export default memo(PlaygroundHud);

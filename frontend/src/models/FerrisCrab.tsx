@@ -14,7 +14,7 @@ import {
   MeshStandardMaterial,
   Group,
 } from "three";
-import React, { useEffect, useRef } from "react";
+import React, { memo, useEffect, useRef } from "react";
 import {
   useFrame,
   useGraph,
@@ -53,7 +53,7 @@ type GLTFResult = GLTF & {
   };
 };
 
-export default function Model(props: ThreeElements["group"]) {
+function FerrisCrabModel(props: ThreeElements["group"]) {
   const { scene } = useGLTF("/ferris_the_crab-transformed.glb");
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene]);
   const { nodes, materials } = useGraph(clone) as unknown as GLTFResult;
@@ -186,5 +186,7 @@ export default function Model(props: ThreeElements["group"]) {
     </group>
   );
 }
+
+export default memo(FerrisCrabModel);
 
 useGLTF.preload("/ferris_the_crab-transformed.glb");

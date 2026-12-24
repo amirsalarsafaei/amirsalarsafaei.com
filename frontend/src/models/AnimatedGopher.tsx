@@ -3,7 +3,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Group, MathUtils, Mesh, Vector3 } from "three";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import type { GLTFResult } from "@/models/Gopher";
 import {
   emitCameraView,
@@ -25,8 +25,9 @@ const SCRATCH_TARGET = new Vector3();
 const SCRATCH_LOOK_LEFT = new Vector3();
 const SCRATCH_LOOK_RIGHT = new Vector3();
 const SCRATCH_CAM_FWD = new Vector3();
+const SCRATCH_EYE_DELTA = new Vector3();
 
-export default function AnimatedGopherModel(props: AnimatedGopherProps) {
+function AnimatedGopherModel(props: AnimatedGopherProps) {
   const modelRef = useRef<Group>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const hoveredRef = useRef(false);
@@ -101,7 +102,7 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
       SCRATCH_RAY.sub(state.camera.position).normalize();
       state.camera.getWorldDirection(SCRATCH_CAM_FWD);
 
-      const eyeDepth = SCRATCH_LEFT_EYE.clone()
+      const eyeDepth = SCRATCH_EYE_DELTA.copy(SCRATCH_LEFT_EYE)
         .sub(state.camera.position)
         .dot(SCRATCH_CAM_FWD);
       const denom = SCRATCH_RAY.dot(SCRATCH_CAM_FWD);
@@ -327,5 +328,7 @@ export default function AnimatedGopherModel(props: AnimatedGopherProps) {
     </group>
   );
 }
+
+export default memo(AnimatedGopherModel);
 
 useGLTF.preload("/gopher.glb");

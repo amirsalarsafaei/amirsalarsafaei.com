@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import { useGLTF } from "@react-three/drei";
 import {
@@ -28,7 +28,7 @@ type GLTFResult = GLTF & {
   };
 };
 
-export default function Model(props: ThreeElements["group"]) {
+function TuxModel(props: ThreeElements["group"]) {
   const { nodes, materials } = useGLTF(
     "/linux-transformed.glb",
     true,
@@ -125,5 +125,7 @@ export default function Model(props: ThreeElements["group"]) {
     </group>
   );
 }
+
+export default memo(TuxModel);
 
 useGLTF.preload("/linux-transformed.glb");

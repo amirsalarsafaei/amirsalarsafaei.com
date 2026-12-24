@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, ReactNode } from "react";
 import { createGrpcClients, type GrpcClients } from "@/clients/grpc";
 
 interface GrpcContextType extends GrpcClients {
@@ -15,12 +15,12 @@ export function GrpcProvider({ children }: { children: ReactNode }) {
   // which meant the server HTML for every route was empty — no navbar, no
   // content, no metadata body — until hydration finished.
   const [clients] = useState(() => createGrpcClients());
-
-  return (
-    <GrpcContext.Provider value={{ ...clients, isReady: true }}>
-      {children}
-    </GrpcContext.Provider>
+  const value = useMemo<GrpcContextType>(
+    () => ({ ...clients, isReady: true }),
+    [clients],
   );
+
+  return <GrpcContext.Provider value={value}>{children}</GrpcContext.Provider>;
 }
 
 export function useGrpc() {

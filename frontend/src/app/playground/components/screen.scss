@@ -1,21 +1,5 @@
 @use "@/styles/variables" as *;
 
-@font-face {
-  font-family: "Laptop Terminal";
-  src: url("/fonts/JetBrainsMono-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "Laptop Terminal";
-  src: url("/fonts/JetBrainsMono-Bold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: block;
-}
-
 .screen-block {
   position: relative;
   width: 1225px;
@@ -23,14 +7,13 @@
   overflow: hidden;
   contain: strict;
   color-scheme: dark;
-  font-family: "Laptop Terminal", monospace;
+  font-family: $font-mono;
   line-height: 1.35;
   background: #0d1317;
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px rgba(67, 217, 173, 0.14);
   transform: translateZ(0);
   -webkit-font-smoothing: antialiased;
-  text-rendering: geometricPrecision;
   transition: box-shadow 180ms ease;
 
   &.screen-block--focused {
@@ -53,7 +36,7 @@
     border: 1px solid rgba(94, 242, 194, 0.42);
     background: rgba(8, 16, 14, 0.86);
     color: #5ef2c2;
-    font-family: "Laptop Terminal", monospace;
+    font-family: $font-mono;
     font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -123,7 +106,6 @@
     background: #ff4b3e;
     box-shadow: 0 0 10px #ff4b3e;
     opacity: 0;
-    animation: screen-standby 2.4s ease-in-out infinite;
   }
 
   &.screen-block--off {
@@ -138,6 +120,7 @@
 
     .screen-off::after {
       opacity: 0.55;
+      animation: screen-standby 2.4s ease-in-out infinite;
     }
   }
 

@@ -105,8 +105,13 @@
     padding: 0.25rem 0.6rem;
     border: 1px solid rgba($accent-color, 0.2);
     border-radius: 999px;
-    background: rgba($primary-bg, 0.76);
+    background: rgba($primary-bg, 0.84);
     backdrop-filter: blur(8px);
+
+    @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+      background: rgba($primary-bg, 0.94);
+      backdrop-filter: none;
+    }
   }
 
   @media (max-width: 520px) {

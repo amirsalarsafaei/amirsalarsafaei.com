@@ -6,10 +6,16 @@
   left: 0;
   right: 0;
   height: $navbar-height;
-  background: rgba($primary-bg, 0.88);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: rgba($primary-bg, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   padding: 0 2.5rem;
+
+  @media (max-width: $mobile-breakpoint), (hover: none) and (pointer: coarse) {
+    background: rgba($primary-bg, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   display: flex;
   justify-content: space-between;
   align-items: center;

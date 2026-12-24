@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import * as THREE from "three";
 
 const ROOM_WIDTH = 140;
@@ -9,8 +9,12 @@ const ROOM_HEIGHT = 42;
 const WALL_THICKNESS = 0.5;
 const BASEBOARD_HEIGHT = 1.1;
 
-function createSurfaceTexture(baseHex: string, grainDelta: number, repeat: number) {
-  const size = 256;
+function createSurfaceTexture(
+  baseHex: string,
+  grainDelta: number,
+  repeat: number,
+) {
+  const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -20,8 +24,6 @@ function createSurfaceTexture(baseHex: string, grainDelta: number, repeat: numbe
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle architectural panel grid + fine surface grain so large walls and
-  // floor planes catch light naturally instead of reading as untextured slabs.
   ctx.strokeStyle = "rgba(67, 217, 173, 0.03)";
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, size - 1, size - 1);
@@ -49,121 +51,148 @@ function createSurfaceTexture(baseHex: string, grainDelta: number, repeat: numbe
   return tex;
 }
 
-export default function RoomStructure() {
+function RoomStructure() {
   const halfW = ROOM_WIDTH / 2;
   const halfD = ROOM_DEPTH / 2;
 
-  const { wallMap, floorMap } = useMemo(() => {
+  // Large architectural planes cover most screen pixels; Lambert avoids per-pixel
+  // GGX + PMREM IBL shading on matte surfaces with near-identical appearance.
+  const resources = useMemo(() => {
+    const wallMap = createSurfaceTexture("#1b2723", 10, 10);
+    const floorMap = createSurfaceTexture("#111a16", 8, 16);
+
+    const wallMat = new THREE.MeshLambertMaterial({
+      map: wallMap ?? undefined,
+      color: "#22322c",
+      emissive: "#0a1512",
+      emissiveIntensity: 0.42,
+    });
+    const floorMat = new THREE.MeshLambertMaterial({
+      map: floorMap ?? undefined,
+      color: "#15211c",
+      emissive: "#060c0a",
+      emissiveIntensity: 0.4,
+    });
+    const ceilingMat = new THREE.MeshLambertMaterial({
+      color: "#17231e",
+      emissive: "#070d0b",
+      emissiveIntensity: 0.45,
+    });
+    const baseboardMat = new THREE.MeshLambertMaterial({
+      color: "#0b1210",
+    });
+    const trimMat = new THREE.MeshBasicMaterial({
+      color: "#2bbc8a",
+      transparent: true,
+      opacity: 0.28,
+    });
+    const fixtureHousingMat = new THREE.MeshLambertMaterial({
+      color: "#121b18",
+    });
+    const fixtureGlowMat = new THREE.MeshBasicMaterial({
+      color: "#c9efe2",
+      transparent: true,
+      opacity: 0.72,
+    });
+
     return {
-      wallMap: createSurfaceTexture("#1b2723", 10, 10),
-      floorMap: createSurfaceTexture("#111a16", 8, 16),
+      wallMap,
+      floorMap,
+      wallMat,
+      floorMat,
+      ceilingMat,
+      baseboardMat,
+      trimMat,
+      fixtureHousingMat,
+      fixtureGlowMat,
     };
   }, []);
 
   useEffect(() => {
     return () => {
-      wallMap?.dispose();
-      floorMap?.dispose();
+      resources.wallMap?.dispose();
+      resources.floorMap?.dispose();
+      resources.wallMat.dispose();
+      resources.floorMat.dispose();
+      resources.ceilingMat.dispose();
+      resources.baseboardMat.dispose();
+      resources.trimMat.dispose();
+      resources.fixtureHousingMat.dispose();
+      resources.fixtureGlowMat.dispose();
     };
-  }, [wallMap, floorMap]);
+  }, [resources]);
 
   return (
     <group>
       {/* Back wall */}
       <mesh
         position={[0, ROOM_HEIGHT / 2, -halfD - WALL_THICKNESS / 2]}
-        receiveShadow
+        material={resources.wallMat}
       >
         <boxGeometry args={[ROOM_WIDTH, ROOM_HEIGHT, WALL_THICKNESS]} />
-        <meshStandardMaterial
-          map={wallMap ?? undefined}
-          color="#1d2b26"
-          emissive="#091310"
-          emissiveIntensity={0.35}
-          metalness={0.05}
-          roughness={0.94}
-        />
       </mesh>
 
       {/* Front wall */}
       <mesh
         position={[0, ROOM_HEIGHT / 2, halfD + WALL_THICKNESS / 2]}
-        receiveShadow
+        material={resources.wallMat}
       >
         <boxGeometry args={[ROOM_WIDTH, ROOM_HEIGHT, WALL_THICKNESS]} />
-        <meshStandardMaterial
-          map={wallMap ?? undefined}
-          color="#1d2b26"
-          emissive="#091310"
-          emissiveIntensity={0.35}
-          metalness={0.05}
-          roughness={0.94}
-        />
       </mesh>
 
       {/* Left wall */}
       <mesh
         position={[-halfW - WALL_THICKNESS / 2, ROOM_HEIGHT / 2, 0]}
-        receiveShadow
+        material={resources.wallMat}
       >
         <boxGeometry args={[WALL_THICKNESS, ROOM_HEIGHT, ROOM_DEPTH]} />
-        <meshStandardMaterial
-          map={wallMap ?? undefined}
-          color="#1d2b26"
-          emissive="#091310"
-          emissiveIntensity={0.35}
-          metalness={0.05}
-          roughness={0.94}
-        />
       </mesh>
 
       {/* Right wall */}
       <mesh
         position={[halfW + WALL_THICKNESS / 2, ROOM_HEIGHT / 2, 0]}
-        receiveShadow
+        material={resources.wallMat}
       >
         <boxGeometry args={[WALL_THICKNESS, ROOM_HEIGHT, ROOM_DEPTH]} />
-        <meshStandardMaterial
-          map={wallMap ?? undefined}
-          color="#1d2b26"
-          emissive="#091310"
-          emissiveIntensity={0.35}
-          metalness={0.05}
-          roughness={0.94}
-        />
       </mesh>
 
       {/* Perimeter baseboards + subtle emerald shadow-gap trim */}
       <group>
-        <mesh position={[0, BASEBOARD_HEIGHT / 2, -halfD + 0.15]}>
+        <mesh
+          position={[0, BASEBOARD_HEIGHT / 2, -halfD + 0.15]}
+          material={resources.baseboardMat}
+        >
           <boxGeometry args={[ROOM_WIDTH, BASEBOARD_HEIGHT, 0.3]} />
-          <meshStandardMaterial color="#0b1210" roughness={0.85} metalness={0.2} />
         </mesh>
-        <mesh position={[0, BASEBOARD_HEIGHT + 0.08, -halfD + 0.18]}>
+        <mesh
+          position={[0, BASEBOARD_HEIGHT + 0.08, -halfD + 0.18]}
+          material={resources.trimMat}
+        >
           <boxGeometry args={[ROOM_WIDTH - 4, 0.12, 0.08]} />
-          <meshBasicMaterial color="#2bbc8a" transparent opacity={0.28} />
         </mesh>
 
-        <mesh position={[-halfW + 0.15, BASEBOARD_HEIGHT / 2, 0]}>
+        <mesh
+          position={[-halfW + 0.15, BASEBOARD_HEIGHT / 2, 0]}
+          material={resources.baseboardMat}
+        >
           <boxGeometry args={[0.3, BASEBOARD_HEIGHT, ROOM_DEPTH]} />
-          <meshStandardMaterial color="#0b1210" roughness={0.85} metalness={0.2} />
         </mesh>
-        <mesh position={[halfW - 0.15, BASEBOARD_HEIGHT / 2, 0]}>
+        <mesh
+          position={[halfW - 0.15, BASEBOARD_HEIGHT / 2, 0]}
+          material={resources.baseboardMat}
+        >
           <boxGeometry args={[0.3, BASEBOARD_HEIGHT, ROOM_DEPTH]} />
-          <meshStandardMaterial color="#0b1210" roughness={0.85} metalness={0.2} />
         </mesh>
       </group>
 
       {/* Overhead studio light fixtures grounding the ceiling wash */}
       {[-18, 18].map((x) => (
         <group key={x} position={[x, ROOM_HEIGHT - 0.45, -8]}>
-          <mesh>
+          <mesh material={resources.fixtureHousingMat}>
             <boxGeometry args={[14, 0.35, 1.4]} />
-            <meshStandardMaterial color="#101815" metalness={0.5} roughness={0.45} />
           </mesh>
-          <mesh position={[0, -0.2, 0]}>
+          <mesh position={[0, -0.2, 0]} material={resources.fixtureGlowMat}>
             <boxGeometry args={[13.2, 0.08, 0.85]} />
-            <meshBasicMaterial color="#c9efe2" transparent opacity={0.72} />
           </mesh>
         </group>
       ))}
@@ -172,30 +201,21 @@ export default function RoomStructure() {
       <mesh
         position={[0, -0.05, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
+        material={resources.floorMat}
       >
         <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
-        <meshStandardMaterial
-          map={floorMap ?? undefined}
-          color="#111a16"
-          emissive="#050a08"
-          emissiveIntensity={0.35}
-          metalness={0.14}
-          roughness={0.84}
-        />
       </mesh>
 
       {/* Ceiling */}
-      <mesh position={[0, ROOM_HEIGHT, 0]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh
+        position={[0, ROOM_HEIGHT, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={resources.ceilingMat}
+      >
         <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
-        <meshStandardMaterial
-          color="#141e1a"
-          emissive="#060b09"
-          emissiveIntensity={0.4}
-          metalness={0.1}
-          roughness={0.95}
-        />
       </mesh>
     </group>
   );
 }
+
+export default memo(RoomStructure);

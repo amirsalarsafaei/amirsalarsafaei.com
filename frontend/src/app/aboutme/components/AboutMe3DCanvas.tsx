@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   ContactShadows,
@@ -15,6 +15,9 @@ import styles from "../page.module.scss";
 const RACK_MODEL = "/models/sourced/NetworkServerRack/NetworkServerRack.glb";
 const RACK_TARGET_HEIGHT = 2.7;
 
+const DUMMY = new THREE.Object3D();
+const SCRATCH_COLOR = new THREE.Color();
+
 function Loading() {
   return (
     <div className={styles.loading}>
@@ -23,13 +26,15 @@ function Loading() {
   );
 }
 
-function VisibilityPause() {
+function VisibilityPause({ inView }: { inView: boolean }) {
   const clock = useThree((state) => state.clock);
   const setFrameloop = useThree((state) => state.setFrameloop);
+  const inViewRef = useRef(inView);
+  inViewRef.current = inView;
 
   useEffect(() => {
     const sync = () => {
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === "hidden" || !inViewRef.current) {
         setFrameloop("never");
       } else {
         clock.oldTime = performance.now();
@@ -42,7 +47,7 @@ function VisibilityPause() {
       document.removeEventListener("visibilitychange", sync);
       setFrameloop("always");
     };
-  }, [clock, setFrameloop]);
+  }, [clock, setFrameloop, inView]);
 
   return null;
 }
@@ -77,19 +82,42 @@ const LED_SLOTS: { y: number; x: number; color: string; speed: number }[] = [
 
 function RackBeacon() {
   const pulseRef = useRef<THREE.PointLight>(null);
-  const dotRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const instRef = useRef<THREE.InstancedMesh>(null);
+  const baseColors = useMemo(
+    () => LED_SLOTS.map((slot) => new THREE.Color(slot.color)),
+    [],
+  );
+
+  useEffect(() => {
+    const mesh = instRef.current;
+    if (!mesh) return;
+    LED_SLOTS.forEach((slot, idx) => {
+      DUMMY.position.set(slot.x, slot.y, 0.56);
+      DUMMY.rotation.set(0, 0, 0);
+      DUMMY.scale.set(1, 1, 1);
+      DUMMY.updateMatrix();
+      mesh.setMatrixAt(idx, DUMMY.matrix);
+      mesh.setColorAt(idx, baseColors[idx]);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [baseColors]);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (pulseRef.current) {
-      pulseRef.current.intensity = 5.5 + Math.sin(t * 1.4) * 1.1;
+      pulseRef.current.intensity = 6.2 + Math.sin(t * 1.4) * 1.1;
     }
-    LED_SLOTS.forEach((slot, idx) => {
-      const mat = dotRefs.current[idx];
-      if (!mat) return;
-      const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * slot.speed + idx * 1.9));
-      mat.opacity = blink;
-    });
+    const mesh = instRef.current;
+    if (!mesh) return;
+    for (let idx = 0; idx < LED_SLOTS.length; idx++) {
+      const slot = LED_SLOTS[idx];
+      const blink =
+        0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * slot.speed + idx * 1.9));
+      SCRATCH_COLOR.copy(baseColors[idx]).multiplyScalar(blink);
+      mesh.setColorAt(idx, SCRATCH_COLOR);
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 
   return (
@@ -98,24 +126,18 @@ function RackBeacon() {
         ref={pulseRef}
         position={[0, 1.5, 1.65]}
         color="#43d9ad"
-        intensity={5.5}
+        intensity={6.2}
         distance={7}
         decay={2}
       />
-      {LED_SLOTS.map((slot, idx) => (
-        <mesh key={slot.y} position={[slot.x, slot.y, 0.56]}>
-          <sphereGeometry args={[0.022, 8, 8]} />
-          <meshBasicMaterial
-            ref={(el) => {
-              dotRefs.current[idx] = el;
-            }}
-            color={slot.color}
-            transparent
-            opacity={0.9}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
+      <instancedMesh
+        ref={instRef}
+        args={[undefined, undefined, LED_SLOTS.length]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.022, 6, 6]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
     </group>
   );
 }
@@ -123,32 +145,51 @@ function RackBeacon() {
 useGLTF.preload(RACK_MODEL);
 
 export default function AboutMe3DCanvas() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+
+  // Pause the WebGL render loop whenever the canvas scrolls out of view.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setInView(entries[0]?.isIntersecting ?? true);
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className={styles.canvasContainer}>
+    <div ref={containerRef} className={styles.canvasContainer}>
       <Suspense fallback={<Loading />}>
         <Canvas
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{ position: [3.2, 2.35, 4.4], fov: 36 }}
-          gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+          gl={{
+            antialias: true,
+            powerPreference: "high-performance",
+            toneMapping: THREE.ACESFilmicToneMapping,
+          }}
         >
-          <VisibilityPause />
+          <VisibilityPause inView={inView} />
           <color attach="background" args={["#070c0b"]} />
           <fog attach="fog" args={["#070c0b", 8, 22]} />
-          <StudioEnvironment intensity={0.45} />
+          <StudioEnvironment intensity={0.48} />
 
-          <ambientLight intensity={0.32} />
+          <ambientLight intensity={0.38} />
           <directionalLight
             position={[4, 6, 5]}
-            intensity={1.55}
+            intensity={1.75}
             color="#d6f0e6"
           />
           <directionalLight
             position={[-4, 3, -3]}
-            intensity={0.55}
-            color="#43d9ad"
+            intensity={0.85}
+            color="#4fc3f7"
           />
-          <pointLight position={[-3.5, 2.2, 2.5]} intensity={6} color="#43d9ad" />
-          <pointLight position={[3.2, 2.8, -2.5]} intensity={10} color="#4fc3f7" />
 
           <HeroRack />
           <RackBeacon />
@@ -173,11 +214,12 @@ export default function AboutMe3DCanvas() {
             scale={10}
             blur={2.2}
             far={5}
+            resolution={256}
             color="#000000"
           />
 
           <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.05, 1.12, 48]} />
+            <ringGeometry args={[1.05, 1.12, 32]} />
             <meshBasicMaterial
               color="#43d9ad"
               transparent

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -21,8 +21,10 @@ const MODELS = {
 } as const;
 
 type ModelName = keyof typeof MODELS;
-
 type Vector3Tuple = [number, number, number];
+
+const DUMMY = new THREE.Object3D();
+const SCRATCH_COLOR = new THREE.Color();
 
 // Source models come in metres with arbitrary pivots. The room is not in
 // metres, so each prop is scaled to a target height and re-pivoted on its own
@@ -33,12 +35,14 @@ function FittedModel({
   position,
   rotation = [0, 0, 0],
   tint,
+  emissiveTint,
 }: {
   model: ModelName;
   height: number;
   position: Vector3Tuple;
   rotation?: Vector3Tuple;
   tint?: string;
+  emissiveTint?: string;
 }) {
   const { scene } = useGLTF(MODELS[model]);
 
@@ -53,15 +57,17 @@ function FittedModel({
     const centre = fitted.getCenter(new THREE.Vector3());
     clone.position.set(-centre.x, -fitted.min.y, -centre.z);
 
-    // Materials are shared between clones of the same GLTF; clone them again
-    // before tinting so one prop's tint does not repaint every other copy.
-    if (tint) {
+    if (tint || emissiveTint) {
       clone.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return;
         const recolour = (material: THREE.Material) => {
           const next = material.clone();
           if (next instanceof THREE.MeshStandardMaterial) {
-            next.color.multiply(new THREE.Color(tint));
+            if (tint) next.color.multiply(new THREE.Color(tint));
+            if (emissiveTint) {
+              next.emissive.set(emissiveTint);
+              next.emissiveIntensity = 0.42;
+            }
           }
           mats.push(next);
           return next;
@@ -72,7 +78,7 @@ function FittedModel({
       });
     }
     return { object: clone, clonedMaterials: mats };
-  }, [scene, height, tint]);
+  }, [scene, height, tint, emissiveTint]);
 
   useEffect(() => {
     return () => {
@@ -87,6 +93,15 @@ function FittedModel({
   );
 }
 
+const RACK_INSTANCES: {
+  pos: Vector3Tuple;
+  rotY: number;
+  phase: number;
+}[] = [
+  { pos: [40, 0, -52], rotY: 0.12, phase: 0 },
+  { pos: [49, 0, -51], rotY: -0.08, phase: 2.3 },
+];
+
 const RACK_LEDS: { x: number; y: number; color: string; speed: number }[] = [
   { x: -1.4, y: 10.6, color: "#43d9ad", speed: 2.6 },
   { x: -1.4, y: 9.2, color: "#5ef2c2", speed: 4.1 },
@@ -96,44 +111,71 @@ const RACK_LEDS: { x: number; y: number; color: string; speed: number }[] = [
   { x: -1.4, y: 3.4, color: "#43d9ad", speed: 2.9 },
 ];
 
-function RackStatusLeds({
-  position,
-  rotation,
-  phase = 0,
-}: {
-  position: Vector3Tuple;
-  rotation: Vector3Tuple;
-  phase?: number;
-}) {
-  const matRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+const TOTAL_RACK_LEDS = RACK_INSTANCES.length * RACK_LEDS.length;
+
+function AllRackStatusLeds() {
+  const instRef = useRef<THREE.InstancedMesh>(null);
+  const baseColors = useMemo(
+    () => RACK_LEDS.map((led) => new THREE.Color(led.color)),
+    [],
+  );
+
+  useEffect(() => {
+    const mesh = instRef.current;
+    if (!mesh) return;
+    let idx = 0;
+    for (const rack of RACK_INSTANCES) {
+      const cos = Math.cos(rack.rotY);
+      const sin = Math.sin(rack.rotY);
+      for (let i = 0; i < RACK_LEDS.length; i++) {
+        const led = RACK_LEDS[i];
+        const lx = led.x;
+        const lz = 2.75;
+        DUMMY.position.set(
+          rack.pos[0] + lx * cos + lz * sin,
+          rack.pos[1] + led.y,
+          rack.pos[2] - lx * sin + lz * cos,
+        );
+        DUMMY.rotation.set(0, 0, 0);
+        DUMMY.scale.set(1, 1, 1);
+        DUMMY.updateMatrix();
+        mesh.setMatrixAt(idx, DUMMY.matrix);
+        mesh.setColorAt(idx, baseColors[i]);
+        idx++;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [baseColors]);
 
   useFrame(({ clock }) => {
+    const mesh = instRef.current;
+    if (!mesh) return;
     const t = clock.getElapsedTime();
-    RACK_LEDS.forEach((led, idx) => {
-      const mat = matRefs.current[idx];
-      if (!mat) return;
-      mat.opacity =
-        0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * led.speed + idx * 1.7 + phase));
-    });
+    let idx = 0;
+    for (const rack of RACK_INSTANCES) {
+      for (let i = 0; i < RACK_LEDS.length; i++) {
+        const led = RACK_LEDS[i];
+        const brightness =
+          0.3 +
+          0.7 * (0.5 + 0.5 * Math.sin(t * led.speed + i * 1.7 + rack.phase));
+        SCRATCH_COLOR.copy(baseColors[i]).multiplyScalar(brightness);
+        mesh.setColorAt(idx, SCRATCH_COLOR);
+        idx++;
+      }
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 
   return (
-    <group position={position} rotation={rotation}>
-      {RACK_LEDS.map((led, idx) => (
-        <mesh key={led.y} position={[led.x, led.y, 2.75]}>
-          <sphereGeometry args={[0.11, 8, 8]} />
-          <meshBasicMaterial
-            ref={(el) => {
-              matRefs.current[idx] = el;
-            }}
-            color={led.color}
-            transparent
-            opacity={0.85}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh
+      ref={instRef}
+      args={[undefined, undefined, TOTAL_RACK_LEDS]}
+      frustumCulled={false}
+    >
+      <sphereGeometry args={[0.11, 6, 6]} />
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
   );
 }
 
@@ -201,8 +243,6 @@ function ClickableZone({
 
 type TraceChannel = "primary" | "secondary" | "bright";
 
-// Every floor trace starts and ends cleanly tucked inside a physical device
-// chassis or a wall patch box so no cable ever dangles in empty space.
 const TRACE_PATHS: {
   points: [number, number, number][];
   channel: TraceChannel;
@@ -379,7 +419,6 @@ const TRACE_PATHS: {
   },
 ];
 
-// Wall-mounted floor junction boxes at every wall cable entry point.
 const WALL_JUNCTIONS: {
   pos: Vector3Tuple;
   rotY: number;
@@ -396,7 +435,6 @@ const WALL_JUNCTIONS: {
   { pos: [69.55, 0.5, 26], rotY: -Math.PI / 2, channel: "primary" },
 ];
 
-// Floor junction pads where multiple traces branch/intersect.
 const FLOOR_NODES: { pos: Vector3Tuple; channel: TraceChannel }[] = [
   { pos: [26, 0.13, -1.2], channel: "bright" },
   { pos: [-16.8, 0.13, -34], channel: "bright" },
@@ -416,6 +454,29 @@ const PREPARED_TRACES = TRACE_PATHS.map((trace) => {
   }
   return { ...trace, segLengths, total };
 });
+
+const TRACE_SEGMENTS = PREPARED_TRACES.flatMap((trace) => {
+  const list: {
+    position: Vector3Tuple;
+    scale: Vector3Tuple;
+    channel: TraceChannel;
+  }[] = [];
+  for (let i = 0; i < trace.points.length - 1; i++) {
+    const [x1, y1, z1] = trace.points[i];
+    const [x2, , z2] = trace.points[i + 1];
+    const dx = Math.abs(x2 - x1);
+    const dz = Math.abs(z2 - z1);
+    list.push({
+      position: [(x1 + x2) / 2, y1, (z1 + z2) / 2],
+      scale: [Math.max(0.14, dx + 0.14), 0.024, Math.max(0.14, dz + 0.14)],
+      channel: trace.channel,
+    });
+  }
+  return list;
+});
+
+const CHASSIS_COUNT = FLOOR_NODES.length + WALL_JUNCTIONS.length * 2;
+const ACCENT_COUNT = FLOOR_NODES.length + WALL_JUNCTIONS.length;
 
 function samplePolyline(
   trace: (typeof PREPARED_TRACES)[number],
@@ -439,107 +500,190 @@ function samplePolyline(
 
 function DataBusTraces({ theme }: { theme: StudioThemeId }) {
   const palette = STUDIO_THEMES[theme];
-  const packetRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const traceInstRef = useRef<THREE.InstancedMesh>(null);
+  const packetInstRef = useRef<THREE.InstancedMesh>(null);
+  const chassisInstRef = useRef<THREE.InstancedMesh>(null);
+  const accentInstRef = useRef<THREE.InstancedMesh>(null);
   const scratch = useMemo(() => new THREE.Vector3(), []);
 
-  const colorFor = (ch: TraceChannel) => palette[ch];
+  const unitBox = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  useEffect(() => () => unitBox.dispose(), [unitBox]);
 
-  const segments = useMemo(() => {
-    return PREPARED_TRACES.flatMap((trace, traceIdx) => {
-      const list: {
-        key: string;
-        position: [number, number, number];
-        args: [number, number, number];
-        channel: TraceChannel;
-      }[] = [];
-      for (let i = 0; i < trace.points.length - 1; i++) {
-        const [x1, y1, z1] = trace.points[i];
-        const [x2, , z2] = trace.points[i + 1];
-        const dx = Math.abs(x2 - x1);
-        const dz = Math.abs(z2 - z1);
-        list.push({
-          key: `${traceIdx}-${i}`,
-          position: [(x1 + x2) / 2, y1, (z1 + z2) / 2],
-          args: [Math.max(0.14, dx + 0.14), 0.024, Math.max(0.14, dz + 0.14)],
-          channel: trace.channel,
-        });
+  // Populate static instance matrices once on mount.
+  useEffect(() => {
+    const traceMesh = traceInstRef.current;
+    if (traceMesh) {
+      TRACE_SEGMENTS.forEach((seg, idx) => {
+        DUMMY.position.set(...seg.position);
+        DUMMY.rotation.set(0, 0, 0);
+        DUMMY.scale.set(...seg.scale);
+        DUMMY.updateMatrix();
+        traceMesh.setMatrixAt(idx, DUMMY.matrix);
+      });
+      traceMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    const chassisMesh = chassisInstRef.current;
+    if (chassisMesh) {
+      let cIdx = 0;
+      const bodyCol = new THREE.Color("#0f1815");
+      const portCol = new THREE.Color("#070c0a");
+      for (const node of FLOOR_NODES) {
+        DUMMY.position.set(...node.pos);
+        DUMMY.rotation.set(0, 0, 0);
+        DUMMY.scale.set(0.68, 0.04, 0.68);
+        DUMMY.updateMatrix();
+        chassisMesh.setMatrixAt(cIdx, DUMMY.matrix);
+        chassisMesh.setColorAt(cIdx, bodyCol);
+        cIdx++;
       }
-      return list;
-    });
+      for (const box of WALL_JUNCTIONS) {
+        const sin = Math.sin(box.rotY);
+        const cos = Math.cos(box.rotY);
+        DUMMY.position.set(...box.pos);
+        DUMMY.rotation.set(0, box.rotY, 0);
+        DUMMY.scale.set(1.6, 1.0, 0.5);
+        DUMMY.updateMatrix();
+        chassisMesh.setMatrixAt(cIdx, DUMMY.matrix);
+        chassisMesh.setColorAt(cIdx, bodyCol);
+        cIdx++;
+
+        // Front recessed port plate offset by local (0, -0.22, 0.26)
+        DUMMY.position.set(
+          box.pos[0] + 0.26 * sin,
+          box.pos[1] - 0.22,
+          box.pos[2] + 0.26 * cos,
+        );
+        DUMMY.rotation.set(0, box.rotY, 0);
+        DUMMY.scale.set(0.5, 0.28, 0.08);
+        DUMMY.updateMatrix();
+        chassisMesh.setMatrixAt(cIdx, DUMMY.matrix);
+        chassisMesh.setColorAt(cIdx, portCol);
+        cIdx++;
+      }
+      chassisMesh.instanceMatrix.needsUpdate = true;
+      if (chassisMesh.instanceColor) chassisMesh.instanceColor.needsUpdate = true;
+    }
+
+    const accentMesh = accentInstRef.current;
+    if (accentMesh) {
+      let aIdx = 0;
+      for (const node of FLOOR_NODES) {
+        DUMMY.position.set(node.pos[0], node.pos[1] + 0.03, node.pos[2]);
+        DUMMY.rotation.set(0, 0, 0);
+        DUMMY.scale.set(0.3, 0.03, 0.3);
+        DUMMY.updateMatrix();
+        accentMesh.setMatrixAt(aIdx++, DUMMY.matrix);
+      }
+      for (const box of WALL_JUNCTIONS) {
+        const sin = Math.sin(box.rotY);
+        const cos = Math.cos(box.rotY);
+        DUMMY.position.set(
+          box.pos[0] + 0.26 * sin,
+          box.pos[1] + 0.24,
+          box.pos[2] + 0.26 * cos,
+        );
+        DUMMY.rotation.set(0, box.rotY, 0);
+        DUMMY.scale.set(1.1, 0.1, 0.04);
+        DUMMY.updateMatrix();
+        accentMesh.setMatrixAt(aIdx++, DUMMY.matrix);
+      }
+      accentMesh.instanceMatrix.needsUpdate = true;
+    }
   }, []);
 
+  // Re-tint instanced colors whenever the active studio theme changes.
+  useEffect(() => {
+    const channelColor = {
+      primary: new THREE.Color(palette.primary),
+      secondary: new THREE.Color(palette.secondary),
+      bright: new THREE.Color(palette.bright),
+    };
+
+    const traceMesh = traceInstRef.current;
+    if (traceMesh) {
+      TRACE_SEGMENTS.forEach((seg, idx) => {
+        traceMesh.setColorAt(idx, channelColor[seg.channel]);
+      });
+      if (traceMesh.instanceColor) traceMesh.instanceColor.needsUpdate = true;
+    }
+
+    const packetMesh = packetInstRef.current;
+    if (packetMesh) {
+      PREPARED_TRACES.forEach((trace, idx) => {
+        packetMesh.setColorAt(idx, channelColor[trace.channel]);
+      });
+      if (packetMesh.instanceColor) packetMesh.instanceColor.needsUpdate = true;
+    }
+
+    const accentMesh = accentInstRef.current;
+    if (accentMesh) {
+      let aIdx = 0;
+      for (const node of FLOOR_NODES) {
+        accentMesh.setColorAt(aIdx++, channelColor[node.channel]);
+      }
+      for (const box of WALL_JUNCTIONS) {
+        accentMesh.setColorAt(aIdx++, channelColor[box.channel]);
+      }
+      if (accentMesh.instanceColor) accentMesh.instanceColor.needsUpdate = true;
+    }
+  }, [palette.primary, palette.secondary, palette.bright]);
+
   useFrame(({ clock }) => {
+    const mesh = packetInstRef.current;
+    if (!mesh) return;
     const elapsed = clock.getElapsedTime();
-    PREPARED_TRACES.forEach((trace, idx) => {
-      const mesh = packetRefs.current[idx];
-      if (!mesh) return;
+    DUMMY.rotation.set(0, 0, 0);
+    DUMMY.scale.set(0.38, 0.08, 0.38);
+    for (let idx = 0; idx < PREPARED_TRACES.length; idx++) {
+      const trace = PREPARED_TRACES[idx];
       const phase = (elapsed * trace.speed + trace.offset) % 1;
       samplePolyline(trace, phase, scratch);
-      mesh.position.set(scratch.x, scratch.y + 0.05, scratch.z);
-    });
+      DUMMY.position.set(scratch.x, scratch.y + 0.05, scratch.z);
+      DUMMY.updateMatrix();
+      mesh.setMatrixAt(idx, DUMMY.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
     <group>
-      {segments.map((seg) => (
-        <mesh key={seg.key} position={seg.position}>
-          <boxGeometry args={seg.args} />
-          <meshBasicMaterial
-            color={colorFor(seg.channel)}
-            transparent
-            opacity={0.26}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-      {PREPARED_TRACES.map((trace, idx) => (
-        <mesh
-          key={`pkt-${idx}`}
-          ref={(el) => {
-            packetRefs.current[idx] = el;
-          }}
-        >
-          <boxGeometry args={[0.38, 0.08, 0.38]} />
-          <meshBasicMaterial color={colorFor(trace.channel)} toneMapped={false} />
-        </mesh>
-      ))}
-      {FLOOR_NODES.map((node, idx) => (
-        <group key={`node-${idx}`} position={node.pos}>
-          <mesh>
-            <boxGeometry args={[0.68, 0.04, 0.68]} />
-            <meshStandardMaterial color="#0d1714" roughness={0.6} metalness={0.45} />
-          </mesh>
-          <mesh position={[0, 0.03, 0]}>
-            <boxGeometry args={[0.3, 0.03, 0.3]} />
-            <meshBasicMaterial color={colorFor(node.channel)} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-      {WALL_JUNCTIONS.map((box, idx) => (
-        <group key={`wall-box-${idx}`} position={box.pos} rotation={[0, box.rotY, 0]}>
-          <mesh>
-            <boxGeometry args={[1.6, 1.0, 0.5]} />
-            <meshStandardMaterial color="#0f1815" roughness={0.6} metalness={0.45} />
-          </mesh>
-          <mesh position={[0, 0.24, 0.26]}>
-            <boxGeometry args={[1.1, 0.1, 0.04]} />
-            <meshBasicMaterial color={colorFor(box.channel)} toneMapped={false} />
-          </mesh>
-          <mesh position={[0, -0.22, 0.26]}>
-            <boxGeometry args={[0.5, 0.28, 0.08]} />
-            <meshStandardMaterial color="#070c0a" roughness={0.8} metalness={0.2} />
-          </mesh>
-        </group>
-      ))}
+      <instancedMesh
+        ref={traceInstRef}
+        args={[unitBox, undefined, TRACE_SEGMENTS.length]}
+        frustumCulled={false}
+      >
+        <meshBasicMaterial transparent opacity={0.26} depthWrite={false} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={packetInstRef}
+        args={[unitBox, undefined, PREPARED_TRACES.length]}
+        frustumCulled={false}
+      >
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={chassisInstRef}
+        args={[unitBox, undefined, CHASSIS_COUNT]}
+        frustumCulled={false}
+      >
+        <meshLambertMaterial />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={accentInstRef}
+        args={[unitBox, undefined, ACCENT_COUNT]}
+        frustumCulled={false}
+      >
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
     </group>
   );
 }
 
-export default function RoomProps({
-  theme = "emerald",
-}: {
-  theme?: StudioThemeId;
-}) {
+function RoomProps({ theme = "emerald" }: { theme?: StudioThemeId }) {
   return (
     <group>
       <DataBusTraces theme={theme} />
@@ -552,11 +696,7 @@ export default function RoomProps({
           position={[40, 0, -52]}
           rotation={[0, 0.12, 0]}
           tint="#a2adaa"
-        />
-        <RackStatusLeds
-          position={[40, 0, -52]}
-          rotation={[0, 0.12, 0]}
-          phase={0}
+          emissiveTint="#163242"
         />
         <FittedModel
           model="serverRack"
@@ -564,23 +704,14 @@ export default function RoomProps({
           position={[49, 0, -51]}
           rotation={[0, -0.08, 0]}
           tint="#a2adaa"
+          emissiveTint="#163242"
         />
-        <RackStatusLeds
-          position={[49, 0, -51]}
-          rotation={[0, -0.08, 0]}
-          phase={2.3}
-        />
+        <AllRackStatusLeds />
       </ClickableZone>
-      {/* Cool kicker so the rack fronts read instead of going to silhouette.
-          Set well in front of the racks: close up it burns a hotspot into the
-          nearest panel instead of grazing the row. */}
-      <pointLight
-        position={[44, 8, -33]}
-        color="#5aa9d6"
-        intensity={26}
-        distance={34}
-        decay={2}
-      />
     </group>
   );
 }
+
+export default memo(RoomProps);
+
+useGLTF.preload(MODELS.serverRack);

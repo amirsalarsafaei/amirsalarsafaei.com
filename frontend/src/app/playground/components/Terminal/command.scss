@@ -1,4 +1,5 @@
 @use "@/styles/mixins" as *;
+@use "@/styles/variables" as vars;
 
 // Terminal Theme Colors
 $terminal-bg: #0d1317;
@@ -27,7 +28,7 @@ $terminal-time-size: 0.8rem;
 .tmux {
   background-color: $terminal-bg;
   color: $terminal-text;
-  font-family: "Laptop Terminal", monospace;
+  font-family: vars.$font-mono;
 
   .pane {
     padding: $terminal-padding;
